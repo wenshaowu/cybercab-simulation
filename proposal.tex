@@ -6,6 +6,8 @@
 \usepackage{titlesec}
 \usepackage{array}
 \usepackage{booktabs}
+\usepackage{enumitem}
+\setlist[itemize]{nosep, leftmargin=1.2em, topsep=2pt, parsep=0pt, partopsep=0pt}
 
 \titleformat{\section}{\centering\small\bfseries\flushleft}{\thesection}{1em}{}
 \renewcommand{\thesection}{\Roman{section}.}
@@ -144,24 +146,37 @@
             project will be Python for the backend and TypeScript for 
             the frontend.
         \section{ALGORITHMS}
-            \textit{Core Search \& Decision}
+            \noindent\textit{Path planning}
                 \begin{itemize}
+                    \item Uniform-cost search
                     \item A* search
-                    \item Resource-constrained shortest path
-                    \item Uniform-cost search (UCS) - baseline for
-                          comparison
-                    \item Multi-sourced Dijkstra - precomputing distance 
-                          to the nearest available charger
-                    \item Constraint satisfaction with backtracking -
-                          batch assignment
-                    \item Greedy nearest-neighbor heursitic - baseline 
-                          for comparison
+                    \item Resource-constrained shortest path - states of
+                          node and remaining charge
                 \end{itemize}
-            \textit{Simulation Infrastructure}
+
+            \noindent\textit{Dispatch}
                 \begin{itemize}
+                    \item Greedy nearest-neighbor heuristic - single request
+                    \item Constraint satisfaction with backtracking - batch
+                \end{itemize}
+
+            \noindent\textit{Charging}
+                \begin{itemize}
+                    \item Threshold rule - when to charge
+                    \item Cost-minimizing station selection - where to charge
+                \end{itemize}
+
+            \noindent\textit{Repositioning}
+                \begin{itemize}
+                    \item Weighted scoring over candidate intersections
+                \end{itemize}
+
+            \noindent\textit{Infrastructure}
+                \begin{itemize}
+                    \item Multi-source Dijkstra - distance to nearest charger
                     \item Discrete-event simulation
-                    \item Priority queue - future event list; A* frontier
-                    \item Poisson process - passenger arrival rate
+                    \item Priority queue - event list and A* frontier
+                    \item Poisson process - passenger arrival
                 \end{itemize}
         \section{DATASETS}
             No external dataset is used. Passenger demand is generated
