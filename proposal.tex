@@ -6,7 +6,6 @@
 \usepackage{titlesec}
 \usepackage{array}
 \usepackage{booktabs}
-\usepackage{enumitem}
 
 \titleformat{\section}{\centering\small\bfseries\flushleft}{\thesection}{1em}{}
 \renewcommand{\thesection}{\Roman{section}.}
@@ -110,20 +109,25 @@
         
         \vspace{5pt}
         \section{PROJECT ENVIRONMENT}
-            A 4x4 graph that consists of nodes as intersections and edges as 
-            streets where passangers can request for a ride at any position 
-            on the graph. The agent is a cab, where its energy quantity must 
-            never be depleted. The cab in action will consume energy, whereas 
-            a stationary cab does not. If a cab is on standby for a prolonged
-            period of time or has completed a route, the cab will reposition. 
-            The cab's income payout increases with  distance with an
-            additional base fee. The profit can be calculated as:
+            A 4x4 graph consists of nodes as intersections and edges as
+            streets, where passengers can request a ride at any position on
+            the graph. The agent is a cab. A cab in motion consumes energy,
+            whereas a stationary cab does not. A cab whose battery is
+            depleted mid-route becomes stranded and can no longer operate,
+            so avoiding depletion is a requirement the dispatch strategy
+            must satisfy rather than an assumption of the model. If a cab
+            has been on standby for a prolonged period or has completed a
+            route, it will reposition.
+
+            There is a fixed number of charging stations and charging is
+            free of monetary cost, so the real cost of charging is the time
+            spent off-service. A charging cab remains eligible for
+            assignment, but only becomes available at its charge completion
+            time. The cab's income payout increases with distance with an
+            additional base-pay. The profit can be calculated as:
             \begin{center}
                 Profit = Income - Energy Cost
             \end{center}
-            There will only be a fixed amount of charging stations with no 
-            fee of charge. While a cab is charging, the cab will be
-            considered as on-standby (waiting for ride assignment).
         \section{PROJECT DELIVERABLES}
             This project will have two main deliverables: the simulation 
             process and a graphical user interface (GUI). The simulation 
