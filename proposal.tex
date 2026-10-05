@@ -1,11 +1,12 @@
 \documentclass[a4paper,12pt]{article}
 
-\usepackage[margin=1in]{geometry}
+\usepackage[margin=0.7in]{geometry}
 \usepackage{multicol}
 \usepackage{setspace}
 \usepackage{titlesec}
 \usepackage{array}
 \usepackage{booktabs}
+\usepackage{enumitem}
 
 \titleformat{\section}{\centering\small\bfseries\flushleft}{\thesection}{1em}{}
 \renewcommand{\thesection}{\Roman{section}.}
@@ -21,21 +22,21 @@
         \begin{minipage}{0.4\textwidth}
             \centering
             Wen-Shao Wu\\
-            \small\textit{
+            \small
+            \textit{
             Dept. of Computer Science\\
-            California State University, Fullerton\\
+            California State University, Fullerton\\}
             wenshao.wu@csu.fullerton.edu
-            }
         \end{minipage}
         \hspace{0.05\textwidth}
         \begin{minipage}{0.4\textwidth}
             \centering
             Kayla Ngo\\
-            \small\textit{
+            \small
+            \textit{
             Dept. of Computer Science\\
-            California State University, Fullerton\\
+            California State University, Fullerton\\}
             kngo29@csu.fullerton.edu
-            }
         \end{minipage}
     \end{center}
 
@@ -45,62 +46,64 @@
     \begin{multicols}{2}
         \small
         \section{PROJECT DESCRIPTION}
-            CyberCab is a reduced-scale simulation of autonomous electric 
-            cabs operating in a small city, represented as a graph where 
-            the nodes are intersections and the edges are streets.
-            Passengers may request a ride at any location on the graph.
+            CyberCab is a reduced-scale simulation of an autonomous electric
+            cab fleet operating in a small city, modelled as a graph where
+            nodes are intersections and edges are streets.
+            Passengers appear over time and request rides, and a central
+            dispatcher decides which cab serves each request, which route it
+            takes, when cabs charge, and where idle cabs wait.
 
-            Unlike a conventional gasoline fleet, an electric fleet cannot 
-            treat dispatch as a pure matching problem.
-            Before a cab can be assigned to a request, its remaining battery 
-            must cover the full chain of cab to passenger, passenger to 
-            destination, and destination to the nearest charger.
-            This turns route feasibility into a three-leg search problem 
-            and couples three decisions that are usually studied separately: 
-            which cab to assign, when to charge, and where idle cabs should wait.
+            Since the cabs are electric, a cab can only be assigned if its
+            remaining battery covers the trip to the passenger,
+            the destination, the nearest charger afterwards.
+            This makes route feasibility a three-leg search problem rather
+            than a distance comparison.
 
-            The simulation length is configurable, and the engine and the 
-            user interface allow it to be set per run.
-            For comparison experiments the length is held fixed so that 
-            different strategy combinations run under identical conditions.
-            The strategies that will be evaluated are listed below:
-
+            Several strategies will be implemented for comparison under 
+            identical conditions: reactive versus proactive charging, per-cab 
+            versus fleet-wide decision scope, and range-aware versus 
+            range-unaware dispatch.
+            Simulation runtime is configurable and is held fixed when
+            strategies are being compared.
+            The metrics reported are average and maximum passenger waiting
+            time, the ratio of requests successfully served, empty distance
+            traveled (without a passenger), and profit.
             \vspace{5pt}
 
             \noindent\textit{Charging Trigger}
                 \begin{itemize}
-                    \item[-] Reactive Charging: a cab charges to full
+                    \item Reactive Charging: a cab charges to full
                                 when its battery level drops below a fixed
                                 threshold.
-                    \item[-] Proactive Charging: a cab may be sent to
+                    \item Proactive Charging: a cab may be sent to
                                 charge at any battery level during
                                 low-demand periods, and does not require
                                 a full charge.
                 \end{itemize}
             \textit{Decision Scope}
                 \begin{itemize}
-                    \item[-] Per-Cab: each idle cab independently
+                    \item Per-Cab: each idle cab independently
                                 decides whether to charge based on its own
                                 battery level.
-                    \item[-] Fleet-Wide: a central dispatcher considers
+                    \item Fleet-Wide: a central dispatcher considers
                                 the number of idle cabs, their battery
                                 levels, and charger availability, then
                                 assigns charging actions across the fleet.
                 \end{itemize}
             \textit{Feasibility Check}
                 \begin{itemize}
-                    \item[-] Range-Aware: before assigning a cab to a
+                    \item Range-Aware: before assigning a cab to a
                                 ride, verify that its battery covers the
                                 full route and the trip to the nearest
                                 charger afterwards.
-                    \item[-] Range-Unaware: assign the nearest cab by
+                    \item Range-Unaware: assign the nearest cab by
                                 distance only, without verifying battery
                                 sufficiency. Cabs can become stranded
                                 mid-route.
                 \end{itemize}
             \textit{Search Algorithm}
                 \begin{itemize}
-                    \item[-] Compare the path and assignment algorithms
+                    \item Compare the path and assignment algorithms
                                 implemented in this project against their
                                 baselines.
                 \end{itemize}
@@ -124,9 +127,9 @@
         \section{PROJECT DELIVERABLES}
             This project will have two main deliverables: the simulation 
             process and a graphical user interface (GUI). The simulation 
-            process will fully be executed on the backend and will 
-            calculate the average passenger waiting time, max passenger 
-            waiting time, average cab standby time, max cab standby time,
+            process will fully be executed on the backend, calculating
+            the average passenger waiting time, max passenger waiting 
+            time, average cab standby time, max cab standby time,
             and overall the total profit (of each cab and by-fleet).
             With a GUI, users are able to select different available 
             strategies at-ease. After the simulation has ended, the
@@ -137,35 +140,40 @@
             project will be Python for the backend and TypeScript for 
             the frontend.
         \section{ALGORITHMS}
-            \begin{itemize}
-                \item Core Search \& Decision
-                    \begin{itemize}
-                        \item[-] A* search
-                        \item[-] Resource-constrained shortest path
-                        \item[-] Uniform-cost search (UCS) - baseline for
-                                 comparison
-                        \item[-] Multi-sourced Dijkstra - precomputing distance 
-                                 to the nearest available charger
-                        \item[-] Constraint satisfaction with backtracking -
-                                 batch assignment
-                        \item[-] Greedy nearest-neighbor heursitic - baseline 
-                                 for comparison
-                    \end{itemize}
-                \item Simulation Infrastructure
-                    \begin{itemize}
-                        \item[-] Discrete-event simulation
-                        \item[-] Priority queue - future event list; A* frontier
-                        \item[-] Poisson process - passenger arrival rate
-                    \end{itemize}
-            \end{itemize}
+            \textit{Core Search \& Decision}
+                \begin{itemize}
+                    \item A* search
+                    \item Resource-constrained shortest path
+                    \item Uniform-cost search (UCS) - baseline for
+                          comparison
+                    \item Multi-sourced Dijkstra - precomputing distance 
+                          to the nearest available charger
+                    \item Constraint satisfaction with backtracking -
+                          batch assignment
+                    \item Greedy nearest-neighbor heursitic - baseline 
+                          for comparison
+                \end{itemize}
+            \textit{Simulation Infrastructure}
+                \begin{itemize}
+                    \item Discrete-event simulation
+                    \item Priority queue - future event list; A* frontier
+                    \item Poisson process - passenger arrival rate
+                \end{itemize}
         \section{DATASETS}
-            No external dataset is used. Passenger demand is generated synthetically:
-            each intersection has its own arrival rate, and requests are sampled 
-            from a Poisson process. Destinations are drawn from the same set of 
-            intersections and roads. Road distances and travel times are assigned
-            when the city graph is generated. 
+            No external dataset is used. Passenger demand is generated
+            synthetically: each road has its own arrival rate, and requests
+            are sampled from a Poisson process. A generated passenger is
+            placed at an offset along the road, so pickup points are not
+            restricted to intersections. Destinations are drawn the same
+            way. Road distances and travel times are assigned when the city
+            graph is generated.
+        \section{EXTERNAL CODE}
+            All search, assignment and charging algorithms are implemented
+            from scratch. External tools are used for infrastructure only,
+            such as NumPy for numerical work, a web framework for the
+            backend API, and a charting library for the frontend.
         \section{WEEKLY PLAN SCHEDULE}
-            \begin{tabular}{cp{5cm}}
+            \begin{tabular}{c>{\raggedright\arraybackslash}p{5.5cm}}
                 \toprule
                     Week & Milestone \\
                 \midrule
@@ -193,7 +201,7 @@
                 \bottomrule                
             \end{tabular}
         \section{ROLES \& RESPONSIBILITIES}
-            \begin{tabular}{cp{5cm}}
+            \begin{tabular}{c>{\raggedright\arraybackslash}p{5cm}}
                 \toprule
                     Team Member & Roles \& Responsibilities \\
                 \midrule
