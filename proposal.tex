@@ -13,27 +13,29 @@
 \begin{document}
     \begin{center}
         {\LARGE\textbf{Project Proposal: CyberCab Simulation}}\\[10pt]
-        {\Large CPSC 481-07: Artificial Intelligence}\\[5pt]
-        {\large Fall 2026}\\[10pt]
+        {\Large\textit{CPSC 481-07: Artificial Intelligence}}\\[5pt]
+        {\large{Fall 2026}}\\[10pt]
     \end{center}
 
     \begin{center}
         \begin{minipage}{0.4\textwidth}
             \centering
             Wen-Shao Wu\\
-            \small
+            \small\textit{
             Dept. of Computer Science\\
             California State University, Fullerton\\
             wenshao.wu@csu.fullerton.edu
+            }
         \end{minipage}
         \hspace{0.05\textwidth}
         \begin{minipage}{0.4\textwidth}
             \centering
             Kayla Ngo\\
-            \small
+            \small\textit{
             Dept. of Computer Science\\
             California State University, Fullerton\\
             kngo29@csu.fullerton.edu
+            }
         \end{minipage}
     \end{center}
 
@@ -43,51 +45,67 @@
     \begin{multicols}{2}
         \small
         \section{PROJECT DESCRIPTION}
-            CyberCab is a reduced-scale simulation of autonomous cars that
-            will be operating in a small city, represented as a graph where 
-            the nodes are intersections and edges are streets. The passengers 
-            may request a ride pickup at any location on the graph. This 
-            simulation runs over a fixed period of time in order to compare 
-            the maximum profit, average waiting time, and maximum waiting 
-            time of different scenarios. The different strategies  
-            (independent variables) that will be evaluated in this  
-            simulation are the following below:
-            \begin{itemize}
-                \item Charging Trigger
-                    \begin{itemize}
-                        \item[-] Reactive Charging: cab(s) charges to full when
-                                 its battery level drops below a fixed threshold.
-                        \item[-] Proactive Charging: cab(s) may be sent to charge
-                                 at any battery level only during low-demand
-                                 periods and does not require need a full
-                                 charge.
-                    \end{itemize}
-                \item Decision Scope
-                    \begin{itemize}
-                        \item[-] Per-Cab: each idle cab independently decides 
-                                 whether to charge based on its own battery level.
-                        \item[-] Fleet-Wide: a central dispatcher will consider
-                                 the number of cabs on standby (idle), their
-                                 battery levels, and the charger 
-                                 availabilities to assign different charging 
-                                 stations across the fleet.
-                    \end{itemize}
-                \item Feasibility Check
-                    \begin{itemize}
-                        \item[-] Range-Aware: before assigning a cab to a ride,
-                                 verify that its battery level covers the full
-                                 route and to the nearest charger
-                        \item[-] Range-Unaware: assign cabs to a ride by 
-                                 the distance/mileage capacity; cabs can get
-                                 stranded mid-route.
-                    \end{itemize}
-                \item Chosen Algorithm
-                    \begin{itemize}
-                        \item[-] Test and compare different available algorithms
-                                 implemented in this project to find the best
-                                 solution.
-                    \end{itemize}
-            \end{itemize}    
+            CyberCab is a reduced-scale simulation of autonomous electric 
+            cabs operating in a small city, represented as a graph where 
+            the nodes are intersections and the edges are streets.
+            Passengers may request a ride at any location on the graph.
+
+            Unlike a conventional gasoline fleet, an electric fleet cannot 
+            treat dispatch as a pure matching problem.
+            Before a cab can be assigned to a request, its remaining battery 
+            must cover the full chain of cab to passenger, passenger to 
+            destination, and destination to the nearest charger.
+            This turns route feasibility into a three-leg search problem 
+            and couples three decisions that are usually studied separately: 
+            which cab to assign, when to charge, and where idle cabs should wait.
+
+            The simulation length is configurable, and the engine and the 
+            user interface allow it to be set per run.
+            For comparison experiments the length is held fixed so that 
+            different strategy combinations run under identical conditions.
+            The strategies that will be evaluated are listed below:
+
+            \vspace{5pt}
+
+            \noindent\textit{Charging Trigger}
+                \begin{itemize}
+                    \item[-] Reactive Charging: a cab charges to full
+                                when its battery level drops below a fixed
+                                threshold.
+                    \item[-] Proactive Charging: a cab may be sent to
+                                charge at any battery level during
+                                low-demand periods, and does not require
+                                a full charge.
+                \end{itemize}
+            \textit{Decision Scope}
+                \begin{itemize}
+                    \item[-] Per-Cab: each idle cab independently
+                                decides whether to charge based on its own
+                                battery level.
+                    \item[-] Fleet-Wide: a central dispatcher considers
+                                the number of idle cabs, their battery
+                                levels, and charger availability, then
+                                assigns charging actions across the fleet.
+                \end{itemize}
+            \textit{Feasibility Check}
+                \begin{itemize}
+                    \item[-] Range-Aware: before assigning a cab to a
+                                ride, verify that its battery covers the
+                                full route and the trip to the nearest
+                                charger afterwards.
+                    \item[-] Range-Unaware: assign the nearest cab by
+                                distance only, without verifying battery
+                                sufficiency. Cabs can become stranded
+                                mid-route.
+                \end{itemize}
+            \textit{Search Algorithm}
+                \begin{itemize}
+                    \item[-] Compare the path and assignment algorithms
+                                implemented in this project against their
+                                baselines.
+                \end{itemize}
+        
+        \vspace{5pt}
         \section{PROJECT ENVIRONMENT}
             A 4x4 graph that consists of nodes as intersections and edges as 
             streets where passangers can request for a ride at any position 
