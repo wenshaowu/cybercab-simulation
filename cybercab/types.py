@@ -32,7 +32,7 @@ class NodeLoc:
 class EdgeLoc:
     u: int
     v: int
-    s_km: float
+    s_km: float # distance from u
 
 Location = NodeLoc | EdgeLoc
 
@@ -51,13 +51,13 @@ class Cab:
     battery_kwh: float
     capacity_kwh: float
     status: CabStatus
-    current_node: int
-    next_node: int | None
+    loc: Location
     available_at: float
-    path: list[int]
+    route: list[tuple[Edge, float]]
     passenger: int | None
     station: int | None
-    version: int
+    charge_target: float
+    idle_since: float
 
 class PassStatus(Enum):
     waiting = "waiting"
@@ -84,7 +84,7 @@ class Station:
     id: int
     node: int
     power_kw: float
-    slots: int
+    slots: int # number of chargers, at least 1
 
 class EventType(Enum):
     passenger_arrival = "passenger_arrival"
@@ -99,22 +99,20 @@ class EventType(Enum):
 
 # event type definition
 #     entity = cab id or passenger id, 0 for dispatch_tick
-#     version = cab.version when scheduled, None if not a cab event
 #     data keys for each kind:
 #         passenger_arrival - passenger
-#         cab_reached_node  - cab, from_node, node, km, energy_kwh, status (status while driving)
-#         pickup            - cab, passenger, km
-#         dropoff           - cab, passenger, km, trip_km
-#         charge_complete   - cab, station, battery_kwh
+#         cab_reached_node  - cab, edge (u, v), km, start_t, start_loc, end_loc, status, battery
+#         pickup            - cab, passenger
+#         dropoff           - cab, passenger, trip_km
+#         charge_complete   - cab, station, battery, started (cab ids that start charging now)
 #         request_timeout   - passenger
 #         dispatch_tick     - nothing
 #         standby_timeout   - cab
-#         cab_depleted      - cab, u, v, s_km, km, status, passenger (None if empty)
+#         cab_depleted      - cab, edge (u, v), km, start_t, start_loc, end_loc, status, passenger
 @dataclass
 class Event:
     t: float
     kind: EventType
     entity: int
-    version: int | None
     data: dict
 
