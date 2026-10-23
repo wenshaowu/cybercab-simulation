@@ -133,3 +133,27 @@ class AllPairsTable:
     time_s: np.ndarray
     energy_kwh: np.ndarray
     next_hop: np.ndarray
+
+@dataclass
+class Summary:
+    requests: int
+    served: int
+    cancelled: int
+    failed: int
+    open_at_end: int
+    served_ratio: float
+    wait_avg_s: float
+    wait_p95_s: float
+    wait_max_s: float
+    ride_avg_s: float
+    empty_km_alloc: float
+    empty_km_repos: float
+    empty_km_charge: float
+    occupied_km: float
+    charge_downtime_s: float
+    standby_avg_s: float
+    standby_max_s: float
+    depleted_cabs: int
+    revenue: float
+    cost: float
+    profit: float
