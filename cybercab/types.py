@@ -116,3 +116,14 @@ class Event:
     entity: int
     data: dict
 
+EVENT_PRIORITY = [
+    EventType.dropoff,
+    EventType.charge_complete,
+    EventType.cab_depleted,
+    EventType.cab_reached_node,
+    EventType.pickup,
+    EventType.request_timeout,
+    EventType.passenger_arrival,
+    EventType.standby_timeout,
+    EventType.dispatch_tick]
+
