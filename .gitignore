@@ -5,6 +5,7 @@
 *~
 .DS_Store
 Thumbs.db
+*.pyc
 
 # LaTeX
 *.aux
