@@ -127,3 +127,9 @@ EVENT_PRIORITY = [
     EventType.standby_timeout,
     EventType.dispatch_tick]
 
+@dataclass(eq=False)
+class AllPairsTable:
+    node_index: dict[int, int]
+    time_s: np.ndarray
+    energy_kwh: np.ndarray
+    next_hop: np.ndarray
