@@ -1,0 +1,41 @@
+{
+    "summary":{
+        "requests": 1,
+        "served": 1.0,
+        "cancelled": 1.0,
+        "failed": 1.0,
+        "open_at_end": 1.0,
+        "wait_avg_s": 1.0,
+        "wait_p95_s": 1.0,
+        "wait_max_s": 1.0,
+        "ride_avg_s": 1.0,
+        "empty_km_alloc": 1.0,
+        "empty_km_repos": 1.0,
+        "empty_km_charge": 1.0,
+        "occupied_km": 1.0,
+        "charge_downtime_s": 1.0,
+        "standby_avg_s": 1.0,
+        "standby_max_s": 1.0,
+        "depleted_cabs": 1.0,
+        "revenue": 1.0,
+        "cost": 1.0,
+        "profit": 1.0
+    },
+    "timeline":[
+        {"t": 10, "type": "move", "cab": 0, "x0": 0, "y0": 0, "x1": 1, "y1": 0, "arrive_t": 60, "battery_frac": 1.0, "status": "pickup"},
+        {"t": 60, "type": "move", "cab": 0, "x0": 1, "y0": 0, "x1": 1, "y1": 1, "arrive_t": 120, "battery_frac": 1.0, "status": "pickup"},
+        {"t": 120, "type": "move", "cab": 0, "x0": 1, "y0": 1, "x1": 2, "y1": 1, "arrive_t": 180, "battery_frac": 1.0, "status": "pickup"},
+        {"t": 180, "type": "move", "cab": 0, "x0": 2, "y0": 1, "x1": 2, "y1": 2, "arrive_t": 240, "battery_frac": 1.0, "status": "pickup"},
+        {"t": 240, "type": "move", "cab": 0, "x0": 2, "y0": 2, "x1": 3, "y1": 2, "arrive_t": 300, "battery_frac": 1.0, "status": "pickup"},
+        {"t": 300, "type": "move", "cab": 0, "x0": 3, "y0": 2, "x1": 3, "y1": 3, "arrive_t": 360, "battery_frac": 1.0, "status": "pickup"},
+        {"t": 360, "type": "move", "cab": 0, "x0": 3, "y0": 3, "x1": 4, "y1": 3, "arrive_t": 420, "battery_frac": 1.0, "status": "pickup"},
+        {"t": 420, "type": "move", "cab": 0, "x0": 4, "y0": 3, "x1": 4, "y1": 4, "arrive_t": 480, "battery_frac": 1.0, "status": "pickup"},
+        {"t": 480, "type": "move", "cab": 0, "x0": 4, "y0": 4, "x1": 5, "y1": 4, "arrive_t": 540, "battery_frac": 1.0, "status": "pickup"},
+        {"t": 540, "type": "move", "cab": 0, "x0": 5, "y0": 4, "x1": 5, "y1": 5, "arrive_t": 600, "battery_frac": 1.0, "status": "pickup"},
+        {"t": 600, "type": "move", "cab": 0, "x0": 5, "y0": 5, "x1": 6, "y1": 5, "arrive_t": 660, "battery_frac": 1.0, "status": "pickup"},
+        {"t": 660, "type": "move", "cab": 0, "x0": 6, "y0": 5, "x1": 6, "y1": 6, "arrive_t": 720, "battery_frac": 1.0, "status": "pickup"},
+        {"t": 720, "type": "move", "cab": 0, "x0": 6, "y0": 6, "x1": 7, "y1": 6, "arrive_t": 780, "battery_frac": 1.0, "status": "pickup"},
+        {"t": 780, "type": "move", "cab": 0, "x0": 7, "y0": 6, "x1": 7, "y1": 7, "arrive_t": 840, "battery_frac": 1.0, "status": "pickup"},
+        {"t": 840, "type": "move", "cab": 0, "x0": 7, "y0": 7, "x1": 8, "y1": 7, "arrive_t": 900, "battery_frac": 1.0, "status": "pickup"}
+    ]
+}
