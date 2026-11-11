@@ -16,5 +16,4 @@ class Reposition:
     cab: int
     node: int
 
-# i'm not sure if we need this below
-# Action = Assign | Charge | Reposition
+Action = Assign | Charge | Reposition
