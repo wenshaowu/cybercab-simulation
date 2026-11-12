@@ -1,4 +1,5 @@
 # cybercab/world.py
+import heapq
 import random
 from cybercab.types import Node, Edge, Location, NodeLoc, EdgeLoc, Passenger, PassStatus
 from cybercab.graph import SimpleCityGraph
@@ -67,3 +68,37 @@ def generate_passengers(graph, end_time_s: float, patience_s: float, seed: int) 
             dest = random_point(streets, weights, rng)
         passengers.append(Passenger(len(passengers), t, origin, dest, t + patience_s, PassStatus.waiting, None, None, None))
     return passengers
+
+def nearest_charger(graph) -> dict[int, tuple[float, int | None]]:
+    dist = {}
+    owner = {}
+    heap = []
+    chargers = graph.chargers()
+    for c in chargers:
+        dist[c] = 0
+        owner[c] = c
+        heapq.heappush(heap, (0, c))
+
+    while heap:
+        d, n = heapq.heappop(heap)
+        if d > dist[n]:
+            continue
+        for e in graph.out_edges(n):
+            nd = d + e.energy_kwh
+            if nd < dist.get(e.v, float("inf")):
+                dist[e.v] = nd
+                owner[e.v] = owner[n]
+                heapq.heappush(heap, (nd, e.v))
+
+    for n in graph.nodes():
+        if n not in dist:
+            dist[n] = float("inf")
+            owner[n] = None
+
+    result = {}
+    for n in graph.nodes():
+        if n in dist:
+            result[n] = (dist[n], owner[n])
+        else:
+            result[n] = (float("inf"), None)
+    return result

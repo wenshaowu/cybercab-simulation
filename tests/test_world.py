@@ -1,5 +1,7 @@
+# tests/test_world.py
 from cybercab.types import NodeLoc
-from cybercab.world import build_graph, generate_passengers
+from cybercab.world import build_graph, generate_passengers, nearest_charger
+from tests.fixtures.graph import grid2x2
 
 def test_build_graph_example():
     city = {
@@ -64,3 +66,11 @@ def test_passengers_on_real_street():
 def test_passengers_zero_rate():
     graph = small_city(0)
     assert generate_passengers(graph, 3600, 300, 1) == []
+
+def test_nearest_charger_grid2x2():
+    graph, answers = grid2x2()
+    table = nearest_charger(graph)
+    assert table[3] == (0.0, 3)
+    assert table[1] == (0.1, 3)
+    assert table[2] == (0.1, 3)
+    assert table[0] == (0.2, 3)
