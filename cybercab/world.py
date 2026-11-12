@@ -93,11 +93,6 @@ def nearest_charger(graph) -> dict[int, tuple[float, int | None]]:
                 owner[e.v] = owner[n]
                 heapq.heappush(heap, (nd, e.v))
 
-    for n in graph.nodes():
-        if n not in dist:
-            dist[n] = float("inf")
-            owner[n] = None
-
     result = {}
     for n in graph.nodes():
         if n in dist:
@@ -120,7 +115,6 @@ def all_pairs(graph) -> AllPairsTable:
         energy_kwh[i][i] = 0
         next_hop[i][i] = i
 
-    edges = []
     for u in nodes:
         for e in graph.out_edges(u):
             v = e.v
