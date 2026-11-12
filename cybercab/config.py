@@ -16,7 +16,7 @@ class Config:
     cost_per_km: float
     end_time_s: float
     patience_s: float
-    max_stand_by: float
+    max_standby_s: float
     batch_window_s: float
     seed: int
     margin_kwh: float
@@ -35,20 +35,20 @@ class Config:
 def load_config(data: dict) -> Config:
     try:
         sample_data = Config(
-            city=data.get("city").items(),
+            city=data.get("city"),
             fleet_size=data.get("fleet").get("size"),
             battery_kwh=data.get("fleet").get("battery_kwh"),
             initial_frac=data.get("fleet").get("initial_frac"),   
             kwh_per_km=data.get("fleet").get("kwh_per_km"),
             base_speed_kmh=data.get("fleet").get("base_speed_kmh"),
-            power_kw=data.get("stations").get("power_kwh"),
+            power_kw=data.get("stations").get("power_kw"),
             slots=data.get("stations").get("slots"),
             base_fee=data.get("money").get("base_fee"),
             rate_per_km=data.get("money").get("rate_per_km"),
             cost_per_km=data.get("money").get("cost_per_km"),
             end_time_s=data.get("params").get("end_time_s"),
             patience_s=data.get("params").get("patience_s"),
-            max_stand_by=data.get("params").get("max_stand_by"),
+            max_standby_s=data.get("params").get("max_standby_s"),
             batch_window_s=data.get("params").get("batch_window_s"),
             seed=data.get("params").get("seed"),
             margin_kwh=data.get("params").get("margin_kwh"),
@@ -65,7 +65,6 @@ def load_config(data: dict) -> Config:
             search=data.get("strategy").get("search")
         )
         return sample_data
-    except KeyError:
-        print("Key error detected")
-
-load_config(json.load(open("../samples/request.json")))
+    except KeyError as e:
+        print("Key error detected", e)
+        raise
