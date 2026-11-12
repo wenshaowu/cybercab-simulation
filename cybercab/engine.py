@@ -1,6 +1,6 @@
 # cybercab/engine.py
 import heapq
-from cybercab.types import Event, EVENT_PRIORITY, Edge
+from cybercab.types import Event, EVENT_PRIORITY, Edge, Passenger, PassStatus
 from cybercab.path import step_cost
 
 class Engine:
@@ -58,3 +58,24 @@ class StationQueue:
 def charge_time(battery_kwh, capacity_kwh, target_frac, power_kw) -> float:
     to_charge = max(0, target_frac * capacity_kwh - battery_kwh)
     return to_charge / power_kw * 3600
+
+
+def update_passenger(p: Passenger, kind: str, now: float, cab_id: int | None = None):
+    if kind == "assign" and p.status == PassStatus.waiting:
+        p.status = PassStatus.assigned
+        p.cab = cab_id
+    elif kind == "unassign" and p.status == PassStatus.assigned:
+        p.status = PassStatus.waiting
+        p.cab = None
+    elif kind == "pickup" and p.status == PassStatus.assigned:
+        p.status = PassStatus.riding
+        p.t_pickup = now
+    elif kind == "dropoff" and p.status == PassStatus.riding:
+        p.status = PassStatus.completed
+        p.t_dropoff = now
+    elif kind == "timeout" and (p.status == PassStatus.waiting or p.status == PassStatus.assigned):
+        p.status = PassStatus.cancelled
+    elif kind == "fail" and p.status == PassStatus.riding:
+        p.status = PassStatus.failed
+    else:
+        pass

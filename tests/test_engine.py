@@ -1,12 +1,12 @@
 # tests/test_engine.py
-from cybercab.types import Event, EventType, Edge
-from cybercab.engine import Engine, drive_step, StationQueue, charge_time
+from cybercab.types import Event, EventType, Edge, Passenger, PassStatus, NodeLoc
+from cybercab.engine import Engine, drive_step, StationQueue, charge_time, update_passenger
 
 def test_queue_same_time():
     engine = Engine(None, [], None)
     engine.push(Event(300, EventType.passenger_arrival, 0, {}))
-    engine.push(Event(300, EventType.cab_reached_node, 0, {}))
-    assert engine.pop().kind == EventType.cab_reached_node
+    engine.push(Event(300, EventType.cab_arrived, 0, {}))
+    assert engine.pop().kind == EventType.cab_arrived
     assert engine.pop().kind == EventType.passenger_arrival
     assert engine.pop() == None
 
@@ -40,3 +40,14 @@ def test_charge_time_example():
 
 def test_charge_time_above_target():
     assert charge_time(5.0, 6.0, 0.5, 22) == 0
+
+def test_update_passenger_timeout_after_pickup():
+    p = Passenger(0, 10, NodeLoc(0), NodeLoc(2), 310, PassStatus.waiting, None, None, None)
+    update_passenger(p, "assign", 10, 0)
+    assert p.status == PassStatus.assigned
+    assert p.cab == 0
+    update_passenger(p, "pickup", 110)
+    assert p.status == PassStatus.riding
+    assert p.t_pickup == 110
+    update_passenger(p, "timeout", 310)
+    assert p.status == PassStatus.riding
