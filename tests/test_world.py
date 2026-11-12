@@ -1,7 +1,7 @@
 # tests/test_world.py
 from cybercab.types import NodeLoc
-from cybercab.world import build_graph, generate_passengers, nearest_charger
-from tests.fixtures.graph import grid2x2
+from cybercab.world import build_graph, generate_passengers, nearest_charger, all_pairs, lookup
+from tests.fixtures.graph import line3, grid2x2, trap
 
 def test_build_graph_example():
     city = {
@@ -74,3 +74,15 @@ def test_nearest_charger_grid2x2():
     assert table[1] == (0.1, 3)
     assert table[2] == (0.1, 3)
     assert table[0] == (0.2, 3)
+
+def test_all_pairs_time():
+    for make_graph in [line3, grid2x2, trap]:
+        graph, answers = make_graph()
+        table = all_pairs(graph)
+        for (a, b), (time, energy) in answers.items():
+            assert lookup(table, a, b)[0] == time
+
+def test_all_pairs_trap_energy():
+    graph, answers = trap()
+    table = all_pairs(graph)
+    assert lookup(table, 0, 2) == (100.0, 0.3)

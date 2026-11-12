@@ -1,7 +1,8 @@
 # cybercab/world.py
 import heapq
+import numpy as np 
 import random
-from cybercab.types import Node, Edge, Location, NodeLoc, EdgeLoc, Passenger, PassStatus
+from cybercab.types import Node, Edge, Location, NodeLoc, EdgeLoc, Passenger, PassStatus, AllPairsTable
 from cybercab.graph import SimpleCityGraph
 
 def build_graph(city: dict, base_speed_kmh: float, kwh_per_km: float) -> SimpleCityGraph:
@@ -102,3 +103,41 @@ def nearest_charger(graph) -> dict[int, tuple[float, int | None]]:
         else:
             result[n] = (float("inf"), None)
     return result
+
+def all_pairs(graph) -> AllPairsTable:
+    nodes = graph.nodes()
+    n = len(nodes)
+
+    node_index = {nodes[i]: i for i in range(n)}
+
+    time_s = np.full((n, n), np.inf)
+    energy_kwh = np.full((n, n), np.inf)
+    next_hop = np.full((n, n), -1, dtype=int)
+    for i in range(n):
+        time_s[i][i] = 0
+        energy_kwh[i][i] = 0
+        next_hop[i][i] = i
+
+    edges = []
+    for u in nodes:
+        for e in graph.out_edges(u):
+            v = e.v
+            i = node_index[u]
+            j = node_index[v]
+            time_s[i][j] = e.travel_time_s
+            energy_kwh[i][j] = e.energy_kwh
+            next_hop[i][j] = j
+
+    for k in range(n):
+        for i in range(n):
+            for j in range(n):
+                if time_s[i][k] + time_s[k][j] < time_s[i][j]:
+                    time_s[i][j] = time_s[i][k] + time_s[k][j]
+                    energy_kwh[i][j] = energy_kwh[i][k] + energy_kwh[k][j]
+                    next_hop[i][j] = next_hop[i][k]
+    return AllPairsTable(node_index, time_s, energy_kwh, next_hop)
+
+def lookup(table: AllPairsTable, a: int, b: int) -> tuple[float, float]:
+    i = table.node_index[a]
+    j = table.node_index[b]
+    return (table.time_s[i][j], table.energy_kwh[i][j])
