@@ -1,5 +1,6 @@
 # cybercab/world.py
-from cybercab.types import Node, Edge
+import random
+from cybercab.types import Node, Edge, Location, NodeLoc, EdgeLoc, Passenger, PassStatus
 from cybercab.graph import SimpleCityGraph
 
 def build_graph(city: dict, base_speed_kmh: float, kwh_per_km: float) -> SimpleCityGraph:
@@ -26,3 +27,43 @@ def build_graph(city: dict, base_speed_kmh: float, kwh_per_km: float) -> SimpleC
         edges.append(Edge(s["from"], s["to"], s["distance_km"], s["speed_factor"], time, energy, rate))
 
     return SimpleCityGraph(nodes, edges)
+
+def random_point(streets: list[Edge], weights: list[float], rng: random.Random) -> Location:
+    e = rng.choices(streets, weights=weights)[0]
+    s = rng.uniform(0, e.length_km)
+    if s < 0.001:
+        return NodeLoc(e.u)
+    elif s > e.length_km - 0.001:
+        return NodeLoc(e.v)
+    return EdgeLoc(e.u, e.v, s)
+
+def generate_passengers(graph, end_time_s: float, patience_s: float, seed: int) -> list[Passenger]:
+    streets = []
+    weights = []
+    for n in graph.nodes():
+        for e in graph.out_edges(n):
+            if e.u < e.v:
+                streets.append(e)
+                try:
+                    reverse_edge = graph.edge(e.v, e.u)
+                    weights.append(e.rate_per_s + reverse_edge.rate_per_s)
+                except KeyError:
+                    weights.append(e.rate_per_s)
+    
+    total = sum(weights)
+    if total == 0:
+        return []
+    
+    rng = random.Random(seed)
+    t = 0
+    passengers = []
+    while True:
+        t += rng.expovariate(total)
+        if t > end_time_s:
+            break
+        origin = random_point(streets, weights, rng)
+        dest = random_point(streets, weights, rng)
+        while dest == origin:
+            dest = random_point(streets, weights, rng)
+        passengers.append(Passenger(len(passengers), t, origin, dest, t + patience_s, PassStatus.waiting, None, None, None))
+    return passengers
