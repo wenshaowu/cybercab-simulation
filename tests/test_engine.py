@@ -1,6 +1,6 @@
 # tests/test_engine.py
-from cybercab.types import Event, EventType
-from cybercab.engine import Engine
+from cybercab.types import Event, EventType, Edge
+from cybercab.engine import Engine, drive_step
 
 def test_queue_same_time():
     engine = Engine(None, [], None)
@@ -16,3 +16,12 @@ def test_queue_time_first():
     engine.push(Event(100, EventType.dispatch_tick, 0, {}))
     assert engine.pop().t == 100
     assert engine.pop().t == 500
+
+def test_drive_step_deplete():
+    edge = Edge(0, 1, 1.0, 1.0, 120.0, 0.15, 0.0)
+    assert drive_step(0.075, edge, 1.0, 0) == ("deplete", 60, 0.5)
+
+def test_drive_step_exact():
+    edge = Edge(0, 1, 1.0, 1.0, 120.0, 0.15, 0.0)
+    assert drive_step(0.15, edge, 1.0, 0) == ("arrive", 120, 0.0)
+
