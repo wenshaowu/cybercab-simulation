@@ -27,4 +27,34 @@ def drive_step(battery_kwh: float, edge: Edge, km: float, now: float) -> tuple[s
     if battery_kwh >= e:
         return ("arrive", now + t, battery_kwh - e)
     f = battery_kwh / e
-    return ("deplete", now + f * t, f * km)
+    return ("deplete", now + f * t, f * km)
+
+
+class StationQueue:
+    def __init__(self, slots: int):
+        self.slots = slots
+        self.charging = []
+        self.waiting = []
+
+    def arrive(self, cab_id) -> bool:
+        if len(self.charging) < self.slots:
+            self.charging.append(cab_id)
+            return True
+        self.waiting.append(cab_id)
+        return False
+
+    def finish(self, cab_id) -> int | None:
+
+        self.charging.remove(cab_id)
+        if self.waiting:
+            next_cab = self.waiting.pop(0)
+            self.charging.append(next_cab)
+            return next_cab
+        return None
+
+    def size(self) -> int:
+        return len(self.charging) + len(self.waiting)
+
+def charge_time(battery_kwh, capacity_kwh, target_frac, power_kw) -> float:
+    to_charge = max(0, target_frac * capacity_kwh - battery_kwh)
+    return to_charge / power_kw * 3600
