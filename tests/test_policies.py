@@ -1,0 +1,43 @@
+# tests/test_policies.py
+from cybercab.types import NodeLoc, EdgeLoc, Cab, CabStatus
+from cybercab.policies import is_feasible, should_charge, energy_to_charger, fleet_charging
+from cybercab.world import World, make_stations, nearest_charger, all_pairs
+from tests.fixtures.graph import grid2x2
+
+def test_is_feasible_example():
+    assert is_feasible(1.0, 0.3, 0.4, 0.2, 0.1, "aware") == True
+    assert is_feasible(0.99, 0.3, 0.4, 0.2, 0.1, "aware") == False
+
+def test_is_feasible_inf():
+    assert is_feasible(1.0, float("inf"), 0.4, 0.2, 0.1, "aware") == False
+
+def test_should_charge_example():
+    assert should_charge(0.15, "reactive", 0.2, 0.8, False) == (True, 1.0)
+    assert should_charge(0.5, "reactive", 0.2, 0.8, False) == (False, 0.0)
+    assert should_charge(0.5, "proactive", 0.2, 0.8, True) == (True, 0.8)
+
+def grid_world():
+    graph, answers = grid2x2()
+    return World(graph, [], make_stations(graph, 22, 2), nearest_charger(graph), all_pairs(graph), None)
+
+def test_energy_to_charger_node():
+    world = grid_world()
+    assert energy_to_charger(world, NodeLoc(0)) == 0.2
+
+def test_energy_to_charger_street():
+    world = grid_world()
+    assert energy_to_charger(world, EdgeLoc(1, 3, 0.4)) == 0.06
+
+
+def make_cab(id, battery_kwh):
+    return Cab(id, battery_kwh, 1.0, CabStatus.idle, NodeLoc(0), 0, [], None, None, 0, 0)
+
+def test_fleet_charging_example():
+    wanting = [make_cab(0, 0.15), make_cab(1, 0.05), make_cab(2, 0.18), make_cab(3, 0.12), make_cab(4, 0.19)]
+    chosen = fleet_charging(wanting, 2, 0.1)
+    assert [c.id for c in chosen] == [1, 3]
+
+def test_fleet_charging_hard_low():
+    wanting = [make_cab(0, 0.15), make_cab(1, 0.05), make_cab(2, 0.08)]
+    chosen = fleet_charging(wanting, 0, 0.1)
+    assert [c.id for c in chosen] == [1, 2]
