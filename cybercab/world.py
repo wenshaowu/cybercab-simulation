@@ -2,8 +2,10 @@
 import heapq
 import numpy as np 
 import random
-from cybercab.types import Node, Edge, Location, NodeLoc, EdgeLoc, Passenger, PassStatus, AllPairsTable
+from dataclasses import dataclass
+from cybercab.types import Node, Edge, Location, NodeLoc, EdgeLoc, Passenger, PassStatus, AllPairsTable, Station
 from cybercab.graph import SimpleCityGraph
+from cybercab.config import Config
 
 def build_graph(city: dict, base_speed_kmh: float, kwh_per_km: float) -> SimpleCityGraph:
     nodes = []
@@ -141,3 +143,26 @@ def lookup(table: AllPairsTable, a: int, b: int) -> tuple[float, float]:
     i = table.node_index[a]
     j = table.node_index[b]
     return (table.time_s[i][j], table.energy_kwh[i][j])
+
+@dataclass
+class World:
+    graph: SimpleCityGraph
+    passengers: list[Passenger]
+    stations: list[Station]
+    nearest_charger: dict[int, tuple[float, int | None]]
+    all_pairs: AllPairsTable
+    demand: dict[int, float] | None
+
+def make_stations(graph, power_kw: float, slots: int) -> list[Station]:
+    stations = []
+    for i, charger in enumerate(graph.chargers()):
+        stations.append(Station(i, charger, power_kw, slots))
+    return stations
+
+def setup_world(config: Config) -> World:
+    graph = build_graph(config.city, config.base_speed_kmh, config.kwh_per_km)
+    stations = make_stations(graph, config.power_kw, config.slots)
+    passengers = generate_passengers(graph, config.end_time_s, config.patience_s, config.seed)
+    charger_table = nearest_charger(graph)
+    pairs_table = all_pairs(graph)
+    return World(graph, passengers, stations, charger_table, pairs_table, None)
