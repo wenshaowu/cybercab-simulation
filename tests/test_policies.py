@@ -30,7 +30,7 @@ def test_energy_to_charger_street():
 
 
 def make_cab(id, battery_kwh):
-    return Cab(id, battery_kwh, 1.0, CabStatus.idle, NodeLoc(0), 0, [], None, None, 0, 0)
+    return Cab(id, battery_kwh, 1.0, CabStatus.idle, NodeLoc(0), 0, [], None, None, 0, 0, 0)
 
 def test_fleet_charging_example():
     wanting = [make_cab(0, 0.15), make_cab(1, 0.05), make_cab(2, 0.18), make_cab(3, 0.12), make_cab(4, 0.19)]

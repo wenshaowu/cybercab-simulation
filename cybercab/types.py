@@ -1,7 +1,4 @@
 # cybercab/types.py
-""" Description
-
-"""
 from dataclasses import dataclass
 from enum import Enum
 import numpy as np
@@ -58,6 +55,7 @@ class Cab:
     station: int | None
     charge_target: float
     idle_since: float
+    leg_start: float
 
 class PassStatus(Enum):
     waiting = "waiting"
@@ -88,7 +86,7 @@ class Station:
 
 class EventType(Enum):
     passenger_arrival = "passenger_arrival"
-    cab_reached_node = "cab_reached_node"
+    cab_arrived = "cab_arrived"
     pickup = "pickup"
     dropoff = "dropoff"
     charge_complete = "charge_complete"
@@ -96,19 +94,21 @@ class EventType(Enum):
     dispatch_tick = "dispatch_tick"
     standby_timeout = "standby_timeout"
     cab_depleted = "cab_depleted"
+    cab_moved = "cab_moved" # log only, never pushed
 
 # event type definition
 #     entity = cab id or passenger id, 0 for dispatch_tick
 #     data keys for each kind:
 #         passenger_arrival - passenger
-#         cab_reached_node  - cab, edge (u, v), km, start_t, start_loc, end_loc, status, battery
+#         cab_arrived       - cab, status
 #         pickup            - cab, passenger
 #         dropoff           - cab, passenger, trip_km
 #         charge_complete   - cab, station, battery, started (cab ids that start charging now)
 #         request_timeout   - passenger
 #         dispatch_tick     - nothing
 #         standby_timeout   - cab
-#         cab_depleted      - cab, edge (u, v), km, start_t, start_loc, end_loc, status, passenger
+#         cab_depleted      - cab, status, passenger
+#         cab_moved         - cab, status, start_t, start_loc, end_loc, steps, km, battery
 @dataclass
 class Event:
     t: float
@@ -120,7 +120,7 @@ EVENT_PRIORITY = [
     EventType.dropoff,
     EventType.charge_complete,
     EventType.cab_depleted,
-    EventType.cab_reached_node,
+    EventType.cab_arrived,
     EventType.pickup,
     EventType.request_timeout,
     EventType.passenger_arrival,
