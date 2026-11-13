@@ -97,13 +97,13 @@ class EventType(Enum):
     cab_moved = "cab_moved" # log only, never pushed
 
 # event type definition
-#     entity = cab id or passenger id, 0 for dispatch_tick
+#     entity = cab id or passenger id, street index for a passenger_arrival from a street, 0 for dispatch_tick
 #     data keys for each kind:
-#         passenger_arrival - passenger
+#         passenger_arrival - street or passenger (queued); street, passenger (logged)
 #         cab_arrived       - cab, status
 #         pickup            - cab, passenger
 #         dropoff           - cab, passenger, trip_km
-#         charge_complete   - cab, station, battery, started (cab ids that start charging now)
+#         charge_complete   - cab, station, battery, since (time it reached the station), started (cab ids that start charging now)
 #         request_timeout   - passenger
 #         dispatch_tick     - nothing
 #         standby_timeout   - cab

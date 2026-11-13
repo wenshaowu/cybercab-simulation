@@ -97,7 +97,7 @@ class Engine:
             seconds = charge_time(n.battery_kwh, n.capacity_kwh, n.charge_target, self.stations[s].power_kw)
             self.push(Event(self.now + seconds, EventType.charge_complete, n.id, {"cab": n.id, "station": s}))
         log_event = Event(self.now, EventType.charge_complete, cab.id, 
-                          {"cab": cab.id, "station": s, "battery": cab.battery_kwh,
+                          {"cab": cab.id, "station": s, "battery": cab.battery_kwh, "since": cab.available_at,
                            "started": [next_cab] if next_cab is not None else []})
         self.log.append(log_event)
         cab.station = None

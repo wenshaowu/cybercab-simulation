@@ -34,7 +34,6 @@ def summarize(passengers: list[Passenger], cabs: list[Cab], log: list[Event], co
     total_km = 0.0
     revenue = 0.0
     charge_downtime_s = 0.0
-    arrived = {}
     moving = {}
     charging = {}
     depleted_at = {}
@@ -49,7 +48,6 @@ def summarize(passengers: list[Passenger], cabs: list[Cab], log: list[Event], co
                 empty_km_repos += km
             elif status == CabStatus.to_charger:
                 empty_km_charge += km
-                arrived[cab_id] = e.t
             elif status == CabStatus.occupied:
                 occupied_km += km
             total_km += km
@@ -58,7 +56,7 @@ def summarize(passengers: list[Passenger], cabs: list[Cab], log: list[Event], co
             revenue += config.base_fee + config.rate_per_km * e.data["trip_km"]
         elif e.kind == EventType.charge_complete:
             cab_id = e.data["cab"]
-            spent = e.t - arrived[cab_id]
+            spent = e.t - e.data["since"]
             charge_downtime_s += spent
             charging[cab_id] = charging.get(cab_id, 0) + spent
         elif e.kind == EventType.cab_depleted:
