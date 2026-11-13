@@ -1,7 +1,9 @@
 # cybercab/metrics.py
 import math
-from cybercab.types import Event, EventType, Passenger, PassStatus, Cab, CabStatus, Summary
+from cybercab.types import Event, EventType, Passenger, PassStatus, Cab, CabStatus, Summary, NodeLoc
 from cybercab.config import Config
+from cybercab.path import step_cost, step_end, location_xy
+from cybercab.engine import start_offset
 
 def summarize(passengers: list[Passenger], cabs: list[Cab], log: list[Event], config: Config) -> Summary:
     ## passenger metrics
@@ -103,3 +105,104 @@ def summarize(passengers: list[Passenger], cabs: list[Cab], log: list[Event], co
         cost=cost,
         profit=profit
     )
+
+
+
+def to_timeline(log: list[Event], graph, passengers: dict[int, Passenger], capacity_kwh: float) -> list[dict]:
+    items = []
+    last_xy = {}
+
+    for e in log:
+        if e.kind == EventType.cab_moved:
+            cab_id = e.data["cab"]
+            steps = e.data["steps"]
+            if len(steps) == 0:
+                continue
+            energies = [step_cost(edge, km)[1] for edge, km in steps]
+            battery = e.data["battery"] + sum(energies)
+            t = e.data["start_t"]
+            loc = e.data["start_loc"]
+            offset = start_offset(steps[0][0], loc)
+            for i, (edge, km) in enumerate(steps):
+                step_t = step_cost(edge, km)[0]
+                end = step_end(edge, offset + km)
+                x0, y0 = location_xy(graph, loc)
+                x1, y1 = location_xy(graph, end)
+                battery -= energies[i]
+                items.append({"t": t,
+                              "type": "move",
+                              "cab": cab_id,
+                              "passenger": None,
+                              "x0": x0, "y0": y0,
+                              "x1": x1, "y1": y1,
+                              "arrive_t": t + step_t,
+                              "battery_frac": battery / capacity_kwh,
+                              "status": e.data["status"].value})
+                t += step_t
+                loc = end
+                offset = 0
+            last_xy[cab_id] = location_xy(graph, loc)
+
+        elif e.kind == EventType.passenger_arrival:
+            p = passengers[e.data["passenger"]]
+            x0, y0 = location_xy(graph, p.origin)
+            x1, y1 = location_xy(graph, p.dest)
+            items.append({"t": e.t,
+                          "type": "request",
+                          "cab": None,
+                          "passenger": p.id,
+                          "x0": x0, "y0": y0,
+                          "x1": x1, "y1": y1,
+                          "arrive_t": e.t,
+                          "battery_frac": None,
+                          "status": None})
+
+        elif e.kind == EventType.pickup:
+            cab_id = e.data["cab"]
+            p = passengers[e.data["passenger"]]
+            if e.kind == EventType.pickup:
+                item_type = "pickup"
+                loc = p.origin
+                status_str = CabStatus.occupied.value
+            else:
+                item_type = "dropoff"
+                loc = p.dest
+                status_str = CabStatus.idle.value
+            x0, y0 = location_xy(graph, loc)
+            items.append({"t": e.t,
+                          "type": item_type,
+                          "cab": cab_id,
+                          "passenger": p.id,
+                          "x0": x0, "y0": y0,
+                          "x1": x0, "y1": y0,
+                          "arrive_t": e.t,
+                          "battery_frac": None,
+                          "status": status_str})
+            
+        elif e.kind == EventType.dropoff:
+            cab_id = e.data["cab"]
+            p = passengers[e.data["passenger"]]
+            if e.kind == EventType.pickup:
+                item_type = "pickup"
+                loc = p.origin
+                status_str = CabStatus.occupied.value
+            else:
+                item_type = "dropoff"
+                loc = p.dest
+                status_str = CabStatus.idle.value
+            x0, y0 = location_xy(graph, loc)
+            items.append({"t": e.t,
+                          "type": item_type,
+                          "cab": cab_id,
+                          "passenger": p.id,
+                          "x0": x0, "y0": y0,
+                          "x1": x0, "y1": y0,
+                          "arrive_t": e.t,
+                          "battery_frac": None,
+                          "status": status_str})
+
+        else:
+            continue
+
+    items.sort(key=lambda d: d["t"])
+    return items
