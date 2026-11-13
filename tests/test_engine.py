@@ -1,5 +1,5 @@
 # tests/test_engine.py
-from cybercab.types import Event, EventType, Edge, Passenger, PassStatus, NodeLoc, EdgeLoc
+from cybercab.types import Event, EventType, Edge, Passenger, PassStatus, NodeLoc, EdgeLoc, Cab, CabStatus
 from cybercab.engine import Engine, drive_step, StationQueue, charge_time, update_passenger, scan_leg, split_leg
 from tests.fixtures.graph import grid2x2
 
@@ -85,3 +85,28 @@ def test_split_leg_then_scan():
     result, t, end, battery = scan_leg(loc, left, battery, 65)
     assert t == 90
     assert end == NodeLoc(0)
+
+def moving_cab():
+    start, steps = leg_example()
+    return Cab(0, 1.0, 1.0, CabStatus.repositioning, start, 90, steps, None, None, 0, 0, 0)
+
+def test_settle_middle():
+    cab = moving_cab()
+    engine = Engine(None, [cab], None)
+    engine.now = 65
+    engine.settle(cab)
+    assert cab.loc == EdgeLoc(0, 1, 0.5)
+    assert round(cab.battery_kwh, 9) == 0.91
+    assert [km for edge, km in cab.route] == [0.5]
+    assert cab.leg_start == 65
+    assert cab.available_at == 90
+    assert len(engine.log) == 1
+    assert engine.log[0].kind == EventType.cab_moved
+    assert round(engine.log[0].data["km"], 9) == 0.9
+
+def test_is_outdated():
+    cab = moving_cab()
+    engine = Engine(None, [cab], None)
+    assert engine.is_outdated(Event(90, EventType.cab_arrived, 0, {})) == False
+    cab.available_at = 48
+    assert engine.is_outdated(Event(90, EventType.cab_arrived, 0, {})) == True

@@ -1,6 +1,6 @@
 # cybercab/engine.py
 import heapq
-from cybercab.types import Event, EVENT_PRIORITY, Edge, Passenger, PassStatus, Location, NodeLoc
+from cybercab.types import Event, EVENT_PRIORITY, Edge, EventType, Passenger, PassStatus, Location, NodeLoc, Cab
 from cybercab.path import step_cost, step_end
 
 class Engine:
@@ -22,6 +22,25 @@ class Engine:
             return None
         _, _, _, event = heapq.heappop(self.heap)
         return event
+
+    def is_outdated(self, event: Event) -> bool:
+        return event.t != self.cabs[event.entity].available_at
+
+    def settle(self, cab: Cab):
+        if not cab.route or self.now <= cab.leg_start:
+            return
+
+        driven, left, loc, battery = split_leg(cab.loc, cab.route, cab.battery_kwh, cab.leg_start, self.now)
+        km = sum(km for _, km in driven)
+        log_event = Event(self.now, EventType.cab_moved, cab.id, {
+            "cab": cab.id, "status": cab.status, "start_t": cab.leg_start,
+            "start_loc": cab.loc, "end_loc": loc, "steps": driven, "km": km, "battery": battery})
+        self.log.append(log_event)
+        
+        cab.loc = loc
+        cab.battery_kwh = battery
+        cab.route = left
+        cab.leg_start = self.now
 
 def drive_step(battery_kwh: float, edge: Edge, km: float, now: float) -> tuple[str, float, float]:
     t, e = step_cost(edge, km)
