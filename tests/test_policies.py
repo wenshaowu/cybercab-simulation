@@ -1,7 +1,7 @@
 # tests/test_policies.py
 from cybercab.types import NodeLoc, EdgeLoc, Cab, CabStatus
 from cybercab.policies import is_feasible, should_charge, energy_to_charger, fleet_charging
-from cybercab.world import World, make_stations, nearest_charger, all_pairs
+from cybercab.world import World, make_stations, nearest_charger, all_pairs, passenger_streets
 from tests.fixtures.graph import grid2x2
 
 def test_is_feasible_example():
@@ -18,7 +18,9 @@ def test_should_charge_example():
 
 def grid_world():
     graph, answers = grid2x2()
-    return World(graph, [], make_stations(graph, 22, 2), nearest_charger(graph), all_pairs(graph), None)
+    streets, rates = passenger_streets(graph)
+    dest_weights = [e.length_km for e in streets]
+    return World(graph, streets, rates, dest_weights, make_stations(graph, 22, 2), nearest_charger(graph), all_pairs(graph), None)
 
 def test_energy_to_charger_node():
     world = grid_world()

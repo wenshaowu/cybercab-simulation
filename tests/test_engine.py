@@ -1,7 +1,7 @@
 # tests/test_engine.py
 from cybercab.types import Event, EventType, Edge, Passenger, PassStatus, NodeLoc, EdgeLoc, Cab, CabStatus
 from cybercab.engine import Engine, drive_step, StationQueue, charge_time, update_passenger, scan_leg, split_leg
-from cybercab.world import World, make_stations, nearest_charger, all_pairs
+from cybercab.world import World, make_stations, nearest_charger, all_pairs, passenger_streets
 from cybercab.config import load_config
 from tests.fixtures.graph import grid2x2
 import json
@@ -116,10 +116,15 @@ def test_is_outdated():
 
 
 
-def make_engine(cabs):
+def make_engine(cabs, rate=0.0):
     graph, answers = grid2x2()
-    world = World(graph, [], make_stations(graph, 22, 1), nearest_charger(graph), all_pairs(graph), None)
+    streets, rates = passenger_streets(graph)
+    street_rate = [rate for e in streets]
+    dest_weights = [e.length_km for e in streets]
+    world = World(graph, streets, street_rate, dest_weights, make_stations(graph, 22, 1),
+                  nearest_charger(graph), all_pairs(graph), None)
     config = load_config(json.load(open("samples/request.json")))
+    config.end_time_s = 3600
     return Engine(world, cabs, config)
 
 def test_start_and_finish_leg():
@@ -183,3 +188,53 @@ def test_standby_ok():
     assert engine.standby_ok(cab) == False
     engine.now = limit
     assert engine.standby_ok(cab) == True
+
+def test_initialize_queue_zero_rate():
+    engine = make_engine([])
+    engine.initialize_queue()
+    assert engine.pop() == None
+
+def test_initialize_queue_one_per_street():
+    engine = make_engine([], 0.01)
+    engine.initialize_queue()
+    streets = []
+    event = engine.pop()
+    while event != None:
+        assert event.kind == EventType.passenger_arrival
+        streets.append(event.data["street"])
+        event = engine.pop()
+    assert sorted(streets) == [0, 1, 2, 3]
+
+def test_on_arrival_makes_next():
+    engine = make_engine([], 0.01)
+    engine.initialize_queue()
+    event = engine.pop()
+    engine.now = event.t
+    p = engine.on_arrival(event)
+    assert p.id == 0
+    assert p.status == PassStatus.waiting
+    assert engine.passengers[0] == p
+    kinds = []
+    next_event = engine.pop()
+    while next_event != None:
+        if next_event.data.get("street") == event.data["street"]:
+            kinds.append(next_event.kind)
+        if next_event.kind == EventType.request_timeout:
+            assert next_event.t == p.deadline
+        next_event = engine.pop()
+    assert EventType.passenger_arrival in kinds
+    assert engine.log[0].data == {"street": event.data["street"], "passenger": 0}
+
+def test_add_passenger():
+    engine = make_engine([], 0.01)
+    p = Passenger(7, 10, EdgeLoc(1, 3, 0.5), NodeLoc(2), 310, PassStatus.waiting, None, None, None)
+    engine.initialize_queue([p])
+    event = engine.pop()
+    assert event.t == 10
+    assert event.data == {"passenger": 7}
+    assert engine.pop() == None
+    engine.now = event.t
+    assert engine.on_arrival(event) == p
+    timeout = engine.pop()
+    assert timeout.kind == EventType.request_timeout
+    assert timeout.t == 310

@@ -1,12 +1,14 @@
 # cybercab/engine.py
 import heapq
+import random
 from cybercab.types import Event, EVENT_PRIORITY, Edge, EventType, Passenger, PassStatus, Location, NodeLoc, Cab, CabStatus
 from cybercab.path import step_cost, step_end
+from cybercab.world import next_arrival, make_passenger
 
 class Engine:
     def __init__(self, world, cabs, config):
         self.world = world
-        self.passengers = {p.id: p for p in world.passengers}
+        self.passengers = {}
         self.stations = {s.id: s for s in world.stations}
         self.queues = {s.id: StationQueue(s.slots) for s in world.stations}
         self.cabs = {c.id: c for c in cabs}
@@ -15,6 +17,8 @@ class Engine:
         self.heap = []
         self.counter = 0
         self.log = []
+        self.rng = random.Random(config.seed)
+        self.next_pid = 0
 
     def push(self, event: Event):
         heapq.heappush(self.heap, (event.t, EVENT_PRIORITY.index(event.kind), self.counter, event))
@@ -102,16 +106,82 @@ class Engine:
     def standby_ok(self, cab: Cab) -> bool:
         return cab.status == CabStatus.idle and self.now - cab.idle_since >= self.config.max_standby_s
 
+    def on_depleted(self, cab: Cab):
+        before = cab.status
+        self.finish_leg(cab)
+        cab.battery_kwh = 0
+        cab.status = CabStatus.depleted
+        log_event = Event(self.now, EventType.cab_depleted, cab.id, {"cab": cab.id, "status": before, "passenger": cab.passenger})
+        self.log.append(log_event)
+        if cab.passenger is not None:
+            p = self.passengers[cab.passenger]
+            if before == CabStatus.occupied:
+                update_passenger(p, "fail", self.now)
+            elif before == CabStatus.to_pickup:
+                update_passenger(p, "unassign", self.now)
+            cab.passenger = None
 
+    def on_dropoff(self, cab: Cab, trip_km: float):
+        p = self.passengers[cab.passenger]
+        update_passenger(p, "dropoff", self.now)
+        log_event = Event(self.now, EventType.dropoff, cab.id, {"cab": cab.id, "passenger": p.id, "trip_km": trip_km})
+        self.log.append(log_event)
+        cab.passenger = None
+        self.set_idle(cab)
 
+    def on_timeout(self, p: Passenger):
+        p = self.passengers[p.id]
+        if p.status != PassStatus.waiting and p.status != PassStatus.assigned:
+            return
+        cab_id = p.cab
+        update_passenger(p, "timeout", self.now)
+        log_event = Event(self.now, EventType.request_timeout, p.id, {"passenger": p.id})
+        self.log.append(log_event)
+        if cab_id is not None:
+            cab = self.cabs[cab_id]
+            self.stop(cab)
+            cab.passenger = None
+            self.set_idle(cab)
 
-def drive_step(battery_kwh: float, edge: Edge, km: float, now: float) -> tuple[str, float, float]:
-    t, e = step_cost(edge, km)
-    if battery_kwh >= e:
-        return ("arrive", now + t, battery_kwh - e)
-    f = battery_kwh / e
-    return ("deplete", now + f * t, f * km)
+    def initialize_queue(self, passengers: list[Passenger] | None = None):
+        if passengers is None:
+            for i in range(len(self.world.streets)):
+                rate = self.world.street_rate[i]
+                if rate > 0:
+                    t = next_arrival(rate, 0, self.rng)
+                    if t <= self.config.end_time_s:
+                        self.push(Event(t, EventType.passenger_arrival, i, {"street": i}))
+        else:
+            for p in passengers:
+                self.add_passenger(p)
+        if self.config.dispatch == "csp":
+            t = self.config.batch_window_s
+            while t <= self.config.end_time_s:
+                self.push(Event(t, EventType.dispatch_tick, 0, {}))
+                t += self.config.batch_window_s
 
+    def add_passenger(self, p: Passenger):
+        self.passengers[p.id] = p
+        self.push(Event(p.t_request, EventType.passenger_arrival, p.id, {"passenger": p.id}))
+
+    def on_arrival(self, event: Event) -> Passenger:
+        if "street" in event.data:
+            i = event.data["street"]
+            p = make_passenger(self.next_pid, self.now, self.world.streets[i], self.config.patience_s, self.world.streets, self.world.dest_weights, self.rng)
+            self.next_pid += 1
+            self.passengers[p.id] = p
+            t = next_arrival(self.world.street_rate[i], self.now, self.rng)
+            if t <= self.config.end_time_s:
+                self.push(Event(t, EventType.passenger_arrival, i, {"street": i}))
+        else:
+            i = None
+            p = self.passengers[event.data["passenger"]]
+        log_event = Event(self.now, EventType.passenger_arrival, p.id, {"street": i, "passenger": p.id})
+        self.log.append(log_event)
+        self.push(Event(p.deadline, EventType.request_timeout, p.id, {"passenger": p.id}))
+        return p
+
+## end of class Engine
 
 class StationQueue:
     def __init__(self, slots: int):
@@ -137,6 +207,16 @@ class StationQueue:
 
     def size(self) -> int:
         return len(self.charging) + len(self.waiting)
+
+## end of class StationQueue
+
+def drive_step(battery_kwh: float, edge: Edge, km: float, now: float) -> tuple[str, float, float]:
+    t, e = step_cost(edge, km)
+    if battery_kwh >= e:
+        return ("arrive", now + t, battery_kwh - e)
+    f = battery_kwh / e
+    return ("deplete", now + f * t, f * km)
+
 
 def charge_time(battery_kwh, capacity_kwh, target_frac, power_kw) -> float:
     to_charge = max(0, target_frac * capacity_kwh - battery_kwh)

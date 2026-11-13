@@ -1,6 +1,7 @@
 # tests/test_world.py
 from cybercab.types import NodeLoc
-from cybercab.world import build_graph, generate_passengers, nearest_charger, all_pairs, lookup
+from cybercab.world import build_graph, passenger_streets, next_arrival, point_on, make_passenger, nearest_charger, all_pairs, lookup
+import random
 from tests.fixtures.graph import line3, grid2x2, trap
 
 def test_build_graph_example():
@@ -39,33 +40,61 @@ def small_city(rate):
     }
     return build_graph(city, 30, 0.15)
 
-def test_passengers_same_seed():
+def test_build_graph_missing_reverse():
+    city = {
+        "nodes": [{"id": 0, "x": 0.0, "y": 0.0, "type": "charger"},
+                  {"id": 1, "x": 1.0, "y": 0.0, "type": "normal"}],
+        "edges": [{"from": 0, "to": 1, "distance_km": 1.0, "speed_factor": 1.0, "arrival_rate_per_h": 36}],
+    }
+    refused = False
+    try:
+        build_graph(city, 30, 0.15)
+    except ValueError:
+        refused = True
+    assert refused
+
+def test_passenger_streets():
     graph = small_city(60)
-    p1 = generate_passengers(graph, 3600, 300, 1)
-    p2 = generate_passengers(graph, 3600, 300, 1)
-    assert len(p1) > 0
+    streets, rates = passenger_streets(graph)
+    assert [(e.u, e.v) for e in streets] == [(0, 1), (1, 2)]
+    for rate in rates:
+        assert round(rate * 3600) == 120
+
+def test_passenger_same_seed():
+    graph = small_city(60)
+    streets, rates = passenger_streets(graph)
+    weights = [e.length_km for e in streets]
+    p1 = make_passenger(0, 10, streets[1], 300, streets, weights, random.Random(1))
+    p2 = make_passenger(0, 10, streets[1], 300, streets, weights, random.Random(1))
     assert p1 == p2
+    assert p1.deadline == 310
 
-def test_passengers_sorted():
+def test_passenger_on_real_street():
     graph = small_city(60)
-    p = generate_passengers(graph, 3600, 300, 1)
-    for i in range(len(p) - 1):
-        assert p[i].t_request <= p[i + 1].t_request
+    streets, rates = passenger_streets(graph)
+    weights = [e.length_km for e in streets]
+    rng = random.Random(1)
+    for i in range(200):
+        p = make_passenger(i, 0, streets[1], 300, streets, weights, rng)
+        if isinstance(p.origin, NodeLoc):
+            assert p.origin.node in [1, 2]
+        else:
+            assert (p.origin.u, p.origin.v) == (1, 2)
+            assert 0 < p.origin.s_km < 2.0
+        loc = p.dest
+        if isinstance(loc, NodeLoc):
+            assert loc.node in graph.nodes()
+        else:
+            assert loc.u < loc.v
+            assert 0 < loc.s_km < graph.edge(loc.u, loc.v).length_km
+        assert p.dest != p.origin
 
-def test_passengers_on_real_street():
-    graph = small_city(60)
-    p = generate_passengers(graph, 3600, 300, 1)
-    for passenger in p:
-        for loc in [passenger.origin, passenger.dest]:
-            if isinstance(loc, NodeLoc):
-                assert loc.node in graph.nodes()
-            else:
-                assert loc.u < loc.v
-                assert 0 < loc.s_km < graph.edge(loc.u, loc.v).length_km
-
-def test_passengers_zero_rate():
-    graph = small_city(0)
-    assert generate_passengers(graph, 3600, 300, 1) == []
+def test_next_arrival_average():
+    rng = random.Random(1)
+    now = 0
+    for i in range(2000):
+        now = next_arrival(0.01, now, rng)
+    assert 80 < now / 2000 < 120
 
 def test_nearest_charger_grid2x2():
     graph, answers = grid2x2()

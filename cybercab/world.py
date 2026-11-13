@@ -17,6 +17,19 @@ def build_graph(city: dict, base_speed_kmh: float, kwh_per_km: float) -> SimpleC
             nodes.append(Node(n["id"], n["x"], n["y"], n["type"]))
             kept.add(n["id"])
 
+    lines = {}
+    for s in city["edges"]:
+        key = (s["from"], s["to"])
+        if key in lines:
+            raise ValueError(f"Edge from {s['from']} to {s['to']} is listed twice")
+        lines[key] = s
+    for s in city["edges"]:
+        reverse = (s["to"], s["from"])
+        if reverse not in lines:
+            raise ValueError(f"Edge from {s['from']} to {s['to']} has no reverse edge")
+        if lines[reverse]["distance_km"] != s["distance_km"]:
+            raise ValueError(f"Edge from {s['from']} to {s['to']} has a different distance from its reverse edge")
+
     edges = []
     for s in city["edges"]:
         if s["from"] not in all_ids or s["to"] not in all_ids:
@@ -32,45 +45,41 @@ def build_graph(city: dict, base_speed_kmh: float, kwh_per_km: float) -> SimpleC
 
     return SimpleCityGraph(nodes, edges)
 
-def random_point(streets: list[Edge], weights: list[float], rng: random.Random) -> Location:
-    e = rng.choices(streets, weights=weights)[0]
-    s = rng.uniform(0, e.length_km)
-    if s < 0.001:
-        return NodeLoc(e.u)
-    elif s > e.length_km - 0.001:
-        return NodeLoc(e.v)
-    return EdgeLoc(e.u, e.v, s)
-
-def generate_passengers(graph, end_time_s: float, patience_s: float, seed: int) -> list[Passenger]:
+def passenger_streets(graph) -> tuple[list[Edge], list[float]]:
     streets = []
-    weights = []
+    rates = []
     for n in graph.nodes():
         for e in graph.out_edges(n):
             if e.u < e.v:
                 streets.append(e)
                 try:
                     reverse_edge = graph.edge(e.v, e.u)
-                    weights.append(e.rate_per_s + reverse_edge.rate_per_s)
+                    rates.append(e.rate_per_s + reverse_edge.rate_per_s)
                 except KeyError:
-                    weights.append(e.rate_per_s)
-    
-    total = sum(weights)
-    if total == 0:
-        return []
-    
-    rng = random.Random(seed)
-    t = 0
-    passengers = []
-    while True:
-        t += rng.expovariate(total)
-        if t > end_time_s:
-            break
-        origin = random_point(streets, weights, rng)
-        dest = random_point(streets, weights, rng)
-        while dest == origin:
-            dest = random_point(streets, weights, rng)
-        passengers.append(Passenger(len(passengers), t, origin, dest, t + patience_s, PassStatus.waiting, None, None, None))
-    return passengers
+                    rates.append(e.rate_per_s)
+    return (streets, rates)
+
+def next_arrival(rate: float, now: float, rng: random.Random) -> float:
+    return now + rng.expovariate(rate)
+
+def point_on(edge: Edge, rng: random.Random) -> Location:
+    s = rng.uniform(0, edge.length_km)
+    if s < 0.001:
+        return NodeLoc(edge.u)
+    elif s > edge.length_km - 0.001:
+        return NodeLoc(edge.v)
+    return EdgeLoc(edge.u, edge.v, s)
+
+def random_point(streets: list[Edge], weights: list[float], rng: random.Random) -> Location:
+    e = rng.choices(streets, weights=weights)[0]
+    return point_on(e, rng)
+
+def make_passenger(pid: int, t: float, street: Edge, patience_s: float, streets: list[Edge], dest_weights: list[float], rng: random.Random) -> Passenger:
+    origin = point_on(street, rng)
+    dest = random_point(streets, dest_weights, rng)
+    while dest == origin:
+        dest = random_point(streets, dest_weights, rng)
+    return Passenger(pid, t, origin, dest, t + patience_s, PassStatus.waiting, None, None, None)
 
 def nearest_charger(graph) -> dict[int, tuple[float, int | None]]:
     dist = {}
@@ -141,7 +150,9 @@ def lookup(table: AllPairsTable, a: int, b: int) -> tuple[float, float]:
 @dataclass
 class World:
     graph: SimpleCityGraph
-    passengers: list[Passenger]
+    streets: list[Edge]
+    street_rate: list[float]
+    dest_weights: list[float]
     stations: list[Station]
     nearest_charger: dict[int, tuple[float, int | None]]
     all_pairs: AllPairsTable
@@ -156,7 +167,8 @@ def make_stations(graph, power_kw: float, slots: int) -> list[Station]:
 def setup_world(config: Config) -> World:
     graph = build_graph(config.city, config.base_speed_kmh, config.kwh_per_km)
     stations = make_stations(graph, config.power_kw, config.slots)
-    passengers = generate_passengers(graph, config.end_time_s, config.patience_s, config.seed)
+    streets, street_rate = passenger_streets(graph)
+    dest_weights = [e.length_km for e in streets]
     charger_table = nearest_charger(graph)
     pairs_table = all_pairs(graph)
-    return World(graph, passengers, stations, charger_table, pairs_table, None)
+    return World(graph, streets, street_rate, dest_weights, stations, charger_table, pairs_table, None)
