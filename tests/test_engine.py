@@ -1,6 +1,7 @@
 # tests/test_engine.py
-from cybercab.types import Event, EventType, Edge, Passenger, PassStatus, NodeLoc
-from cybercab.engine import Engine, drive_step, StationQueue, charge_time, update_passenger
+from cybercab.types import Event, EventType, Edge, Passenger, PassStatus, NodeLoc, EdgeLoc
+from cybercab.engine import Engine, drive_step, StationQueue, charge_time, update_passenger, scan_leg, split_leg
+from tests.fixtures.graph import grid2x2
 
 def test_queue_same_time():
     engine = Engine(None, [], None)
@@ -51,3 +52,36 @@ def test_update_passenger_timeout_after_pickup():
     assert p.t_pickup == 110
     update_passenger(p, "timeout", 310)
     assert p.status == PassStatus.riding
+
+
+def leg_example():
+    graph, answers = grid2x2()
+    steps = [(graph.edge(3, 1), 0.4), (graph.edge(1, 0), 1.0)]
+    return EdgeLoc(1, 3, 0.4), steps
+
+def test_scan_leg_arrive():
+    start, steps = leg_example()
+    result, t, loc, battery = scan_leg(start, steps, 1.0, 0)
+    assert result == "arrive"
+    assert t == 90
+    assert loc == NodeLoc(0)
+    assert round(battery, 9) == 0.86
+
+def test_scan_leg_deplete():
+    start, steps = leg_example()
+    assert scan_leg(start, steps, 0.07, 0) == ("deplete", 55, EdgeLoc(0, 1, 0.7), 0)
+
+def test_split_leg_middle():
+    start, steps = leg_example()
+    driven, left, loc, battery = split_leg(start, steps, 1.0, 0, 65)
+    assert [km for edge, km in driven] == [0.4, 0.5]
+    assert [km for edge, km in left] == [0.5]
+    assert loc == EdgeLoc(0, 1, 0.5)
+    assert round(battery, 9) == 0.91
+
+def test_split_leg_then_scan():
+    start, steps = leg_example()
+    driven, left, loc, battery = split_leg(start, steps, 1.0, 0, 65)
+    result, t, end, battery = scan_leg(loc, left, battery, 65)
+    assert t == 90
+    assert end == NodeLoc(0)

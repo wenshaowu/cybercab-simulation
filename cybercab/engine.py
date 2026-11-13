@@ -1,11 +1,12 @@
 # cybercab/engine.py
 import heapq
-from cybercab.types import Event, EVENT_PRIORITY, Edge, Passenger, PassStatus
-from cybercab.path import step_cost
+from cybercab.types import Event, EVENT_PRIORITY, Edge, Passenger, PassStatus, Location, NodeLoc
+from cybercab.path import step_cost, step_end
 
 class Engine:
     def __init__(self, world, cabs, config):
         self.world = world
+        self.cabs = {c.id: c for c in cabs}
         self.config = config
         self.now = 0.0
         self.heap = []
@@ -79,3 +80,64 @@ def update_passenger(p: Passenger, kind: str, now: float, cab_id: int | None = N
         p.status = PassStatus.failed
     else:
         pass
+
+
+def start_offset(edge: Edge, loc: Location) -> float:
+    if isinstance(loc, NodeLoc):
+        return 0.0
+
+    if edge.u == loc.u:
+        return loc.s_km
+    return edge.length_km - loc.s_km
+
+def scan_leg(start_loc: Location, steps, battery_kwh: float, start_t: float) -> tuple[str, float, Location, float]:
+    if not steps:
+        return ("arrive", start_t, start_loc, battery_kwh)
+
+    t = start_t
+    battery = battery_kwh
+    loc = start_loc
+    offset = start_offset(steps[0][0], start_loc)
+
+    for edge, km in steps:
+        result, a, b = drive_step(battery, edge, km, t)
+        if result == "deplete":
+            return ("deplete", a, step_end(edge, offset + b), 0)
+        t = a
+        battery = b
+        loc = step_end(edge, offset + km)
+        offset = 0
+
+    return ("arrive", t, loc, battery)
+
+def split_leg(start_loc: Location, steps, battery_kwh: float, start_t: float, now: float) -> tuple[list, list, Location, float]:
+    driven = []
+    left = []
+    t = start_t
+    battery = battery_kwh
+    loc = start_loc
+
+    if not steps:
+        return (driven, left, loc, battery)
+
+    offset = start_offset(steps[0][0], start_loc)
+    for i in range(len(steps)):
+        edge, km = steps[i]
+        step_t, step_e = step_cost(edge, km)
+        if t + step_t <= now:
+            driven.append((edge, km))
+            t += step_t
+            battery -= step_e
+            loc = step_end(edge, offset + km)
+            offset = 0
+        else:
+            d = km * (now - t) / step_t
+            if d > 0:
+                driven.append((edge, d))
+                battery -= step_cost(edge, d)[1]
+                loc = step_end(edge, offset + d)
+            left.append((edge, km - d))
+            left.extend(steps[i + 1:])
+            break
+
+    return (driven, left, loc, battery)
