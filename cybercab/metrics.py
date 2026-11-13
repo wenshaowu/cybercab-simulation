@@ -201,6 +201,54 @@ def to_timeline(log: list[Event], graph, passengers: dict[int, Passenger], capac
                           "battery_frac": None,
                           "status": status_str})
 
+        elif e.kind == EventType.request_timeout:
+            p = passengers[e.data["passenger"]]
+            x0, y0 = location_xy(graph, p.origin)
+            items.append({"t": e.t,
+                          "type": "cancel",
+                          "cab": None,
+                          "passenger": p.id,
+                          "x0": x0, "y0": y0,
+                          "x1": x0, "y1": y0,
+                          "arrive_t": e.t,
+                          "battery_frac": None,
+                          "status": None})
+
+        elif e.kind == EventType.charge_complete:
+            cab_id = e.data["cab"]
+            x0, y0 = location_xy(graph, NodeLoc(graph.chargers()[e.data["station"]]))
+            items.append({"t": e.data["since"],
+                          "type": "charge_start",
+                          "cab": cab_id,
+                          "passenger": None,
+                          "x0": x0, "y0": y0,
+                          "x1": x0, "y1": y0,
+                          "arrive_t": e.data["since"],
+                          "battery_frac": None,
+                          "status": CabStatus.charging.value})
+            items.append({"t": e.t,
+                          "type": "charge_end",
+                          "cab": cab_id,
+                          "passenger": None,
+                          "x0": x0, "y0": y0,
+                          "x1": x0, "y1": y0,
+                          "arrive_t": e.t,
+                          "battery_frac": e.data["battery"] / capacity_kwh,
+                          "status": CabStatus.idle.value})
+
+        elif e.kind == EventType.cab_depleted:
+            cab_id = e.data["cab"]
+            x0, y0 = last_xy[cab_id]
+            items.append({"t": e.t,
+                          "type": "depleted",
+                          "cab": cab_id,
+                          "passenger": None,
+                          "x0": x0, "y0": y0,
+                          "x1": x0, "y1": y0,
+                          "arrive_t": e.t,
+                          "battery_frac": 0.0,
+                          "status": CabStatus.depleted.value})
+
         else:
             continue
 
