@@ -1,11 +1,14 @@
 # cybercab/engine.py
 import heapq
-from cybercab.types import Event, EVENT_PRIORITY, Edge, EventType, Passenger, PassStatus, Location, NodeLoc, Cab
+from cybercab.types import Event, EVENT_PRIORITY, Edge, EventType, Passenger, PassStatus, Location, NodeLoc, Cab, CabStatus
 from cybercab.path import step_cost, step_end
 
 class Engine:
     def __init__(self, world, cabs, config):
         self.world = world
+        self.passengers = {p.id: p for p in world.passengers}
+        self.stations = {s.id: s for s in world.stations}
+        self.queues = {s.id: StationQueue(s.slots) for s in world.stations}
         self.cabs = {c.id: c for c in cabs}
         self.config = config
         self.now = 0.0
@@ -41,6 +44,66 @@ class Engine:
         cab.battery_kwh = battery
         cab.route = left
         cab.leg_start = self.now
+    
+    def start_leg(self, cab: Cab, steps, status: CabStatus):
+        cab.route = steps
+        cab.leg_start = self.now
+        cab.status = status
+        result, t, loc, battery = scan_leg(cab.loc, steps, cab.battery_kwh, self.now)
+        cab.available_at = t
+        if result == "arrive":
+            self.push(Event(t, EventType.cab_arrived, cab.id, {"cab": cab.id, "status": status}))
+        elif result == "deplete":
+            self.push(Event(t, EventType.cab_depleted, cab.id, {"cab": cab.id, "status": status, "passenger": cab.passenger}))
+        else:
+            pass
+
+    def finish_leg(self, cab: Cab):
+        self.settle(cab)
+        cab.route = []
+
+    def stop(self, cab: Cab):
+        self.settle(cab)
+        cab.route = []
+        cab.available_at = self.now
+
+    def set_idle(self, cab: Cab):
+        cab.status = CabStatus.idle
+        cab.idle_since = self.now
+        cab.available_at = self.now
+        cab.route = []
+        self.push(Event(self.now + self.config.max_standby_s, EventType.standby_timeout, cab.id, {"cab": cab.id}))
+
+    def station_arrive(self, cab: Cab):
+        s = cab.station
+        started = self.queues[s].arrive(cab.id)
+        cab.status = CabStatus.charging
+        if started:
+            seconds = charge_time(cab.battery_kwh, cab.capacity_kwh, cab.charge_target, self.stations[s].power_kw)
+            self.push(Event(self.now + seconds, EventType.charge_complete, cab.id, {"cab": cab.id, "station": s}))
+        else:
+            pass
+
+    def charge_done(self, cab: Cab):
+        s = cab.station
+        cab.battery_kwh = cab.charge_target * cab.capacity_kwh
+        next_cab = self.queues[s].finish(cab.id)
+        if next_cab is not None:
+            n = self.cabs[next_cab]
+            seconds = charge_time(n.battery_kwh, n.capacity_kwh, n.charge_target, self.stations[s].power_kw)
+            self.push(Event(self.now + seconds, EventType.charge_complete, n.id, {"cab": n.id, "station": s}))
+        log_event = Event(self.now, EventType.charge_complete, cab.id, 
+                          {"cab": cab.id, "station": s, "battery": cab.battery_kwh,
+                           "started": [next_cab] if next_cab is not None else []})
+        self.log.append(log_event)
+        cab.station = None
+        self.set_idle(cab)
+
+    def standby_ok(self, cab: Cab) -> bool:
+        return cab.status == CabStatus.idle and self.now - cab.idle_since >= self.config.max_standby_s
+
+
+
 
 def drive_step(battery_kwh: float, edge: Edge, km: float, now: float) -> tuple[str, float, float]:
     t, e = step_cost(edge, km)

@@ -1,10 +1,13 @@
 # tests/test_engine.py
 from cybercab.types import Event, EventType, Edge, Passenger, PassStatus, NodeLoc, EdgeLoc, Cab, CabStatus
 from cybercab.engine import Engine, drive_step, StationQueue, charge_time, update_passenger, scan_leg, split_leg
+from cybercab.world import World, make_stations, nearest_charger, all_pairs
+from cybercab.config import load_config
 from tests.fixtures.graph import grid2x2
+import json
 
 def test_queue_same_time():
-    engine = Engine(None, [], None)
+    engine = make_engine([])
     engine.push(Event(300, EventType.passenger_arrival, 0, {}))
     engine.push(Event(300, EventType.cab_arrived, 0, {}))
     assert engine.pop().kind == EventType.cab_arrived
@@ -12,7 +15,7 @@ def test_queue_same_time():
     assert engine.pop() == None
 
 def test_queue_time_first():
-    engine = Engine(None, [], None)
+    engine = make_engine([])
     engine.push(Event(500, EventType.dropoff, 0, {}))
     engine.push(Event(100, EventType.dispatch_tick, 0, {}))
     assert engine.pop().t == 100
@@ -92,7 +95,7 @@ def moving_cab():
 
 def test_settle_middle():
     cab = moving_cab()
-    engine = Engine(None, [cab], None)
+    engine = make_engine([cab])
     engine.now = 65
     engine.settle(cab)
     assert cab.loc == EdgeLoc(0, 1, 0.5)
@@ -106,7 +109,77 @@ def test_settle_middle():
 
 def test_is_outdated():
     cab = moving_cab()
-    engine = Engine(None, [cab], None)
+    engine = make_engine([cab])
     assert engine.is_outdated(Event(90, EventType.cab_arrived, 0, {})) == False
     cab.available_at = 48
     assert engine.is_outdated(Event(90, EventType.cab_arrived, 0, {})) == True
+
+
+
+def make_engine(cabs):
+    graph, answers = grid2x2()
+    world = World(graph, [], make_stations(graph, 22, 1), nearest_charger(graph), all_pairs(graph), None)
+    config = load_config(json.load(open("samples/request.json")))
+    return Engine(world, cabs, config)
+
+def test_start_and_finish_leg():
+    cab = moving_cab()
+    engine = make_engine([cab])
+    engine.start_leg(cab, cab.route, CabStatus.to_pickup)
+    assert cab.available_at == 90
+    event = engine.pop()
+    assert event.kind == EventType.cab_arrived
+    engine.now = event.t
+    assert engine.is_outdated(event) == False
+    engine.finish_leg(cab)
+    assert cab.loc == NodeLoc(0)
+    assert round(cab.battery_kwh, 9) == 0.86
+    assert cab.route == []
+    assert round(engine.log[0].data["km"], 9) == 1.4
+
+def test_start_leg_deplete():
+    cab = moving_cab()
+    cab.battery_kwh = 0.07
+    engine = make_engine([cab])
+    engine.start_leg(cab, cab.route, CabStatus.repositioning)
+    event = engine.pop()
+    assert event.kind == EventType.cab_depleted
+    assert event.t == 55
+
+def test_stop_midway():
+    cab = moving_cab()
+    engine = make_engine([cab])
+    engine.start_leg(cab, cab.route, CabStatus.to_pickup)
+    engine.now = 65
+    engine.stop(cab)
+    assert cab.loc == EdgeLoc(0, 1, 0.5)
+    assert cab.available_at == 65
+    assert engine.is_outdated(engine.pop()) == True
+
+def test_station_queue_in_engine():
+    a = Cab(0, 0.0, 1.0, CabStatus.to_charger, NodeLoc(3), 0, [], None, 0, 1.0, 0, 0)
+    b = Cab(1, 0.5, 1.0, CabStatus.to_charger, NodeLoc(3), 0, [], None, 0, 1.0, 0, 0)
+    engine = make_engine([a, b])
+    engine.station_arrive(a)
+    engine.station_arrive(b)
+    assert a.status == CabStatus.charging
+    assert b.status == CabStatus.charging
+    event = engine.pop()
+    assert event.kind == EventType.charge_complete
+    assert event.entity == 0
+    assert engine.pop() == None
+    engine.now = event.t
+    engine.charge_done(a)
+    assert a.status == CabStatus.idle
+    assert a.battery_kwh == 1.0
+    assert engine.log[0].data["started"] == [1]
+
+def test_standby_ok():
+    cab = moving_cab()
+    engine = make_engine([cab])
+    engine.set_idle(cab)
+    limit = engine.config.max_standby_s
+    engine.now = limit / 2
+    assert engine.standby_ok(cab) == False
+    engine.now = limit
+    assert engine.standby_ok(cab) == True
