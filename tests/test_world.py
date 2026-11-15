@@ -69,6 +69,13 @@ def test_passenger_same_seed():
     assert p1 == p2
     assert p1.deadline == 310
 
+def test_passenger_no_patience():
+    graph = small_city(60)
+    streets, rates = passenger_streets(graph)
+    weights = [e.length_mi for e in streets]
+    p = make_passenger(0, 10, streets[1], None, streets, weights, random.Random(1))
+    assert p.deadline == float("inf")
+
 def test_passenger_on_real_street():
     graph = small_city(60)
     streets, rates = passenger_streets(graph)

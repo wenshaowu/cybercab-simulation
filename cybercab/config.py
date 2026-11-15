@@ -15,7 +15,7 @@ class Config:
     rate_per_mi: float
     cost_per_mi: float
     end_time_s: float
-    patience_s: float
+    patience_s: float | None
     max_standby_s: float
     batch_window_s: float
     seed: int

@@ -46,6 +46,8 @@
 
     seed <input id="seed" type="number" value="1"><br>
 
+    passenger patience (s, empty = never cancel) <input id="patience" type="number"><br>
+
     <button onclick="submitRun()">Submit</button>
     <pre id="submitOut"></pre>
 
@@ -91,6 +93,7 @@
         };
         request.fleet.size = Number(value("fleetSize"));
         request.params.seed = Number(value("seed"));
+        request.params.patience_s = value("patience") === "" ? null : Number(value("patience"));
 
         const res = await fetch("/api/runs", {
           method: "POST",

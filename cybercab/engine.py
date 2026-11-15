@@ -178,7 +178,8 @@ class Engine:
             p = self.passengers[event.data["passenger"]]
         log_event = Event(self.now, EventType.passenger_arrival, p.id, {"street": i, "passenger": p.id})
         self.log.append(log_event)
-        self.push(Event(p.deadline, EventType.request_timeout, p.id, {"passenger": p.id}))
+        if p.deadline != float("inf"):
+            self.push(Event(p.deadline, EventType.request_timeout, p.id, {"passenger": p.id}))
         return p
 
 ## end of class Engine

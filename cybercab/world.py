@@ -74,12 +74,16 @@ def random_point(streets: list[Edge], weights: list[float], rng: random.Random) 
     e = rng.choices(streets, weights=weights)[0]
     return point_on(e, rng)
 
-def make_passenger(pid: int, t: float, street: Edge, patience_s: float, streets: list[Edge], dest_weights: list[float], rng: random.Random) -> Passenger:
+def make_passenger(pid: int, t: float, street: Edge, patience_s: float | None, streets: list[Edge], dest_weights: list[float], rng: random.Random) -> Passenger:
     origin = point_on(street, rng)
     dest = random_point(streets, dest_weights, rng)
     while dest == origin:
         dest = random_point(streets, dest_weights, rng)
-    return Passenger(pid, t, origin, dest, t + patience_s, PassStatus.waiting, None, None, None)
+    if patience_s is None:
+        deadline = float("inf")
+    else:
+        deadline = t + patience_s
+    return Passenger(pid, t, origin, dest, deadline, PassStatus.waiting, None, None, None)
 
 def nearest_charger(graph) -> dict[int, tuple[float, int | None]]:
     dist = {}

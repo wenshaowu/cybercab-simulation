@@ -225,6 +225,20 @@ def test_on_arrival_makes_next():
     assert EventType.passenger_arrival in kinds
     assert engine.log[0].data == {"street": event.data["street"], "passenger": 0}
 
+def test_on_arrival_no_patience():
+    engine = make_engine([], 0.01)
+    engine.config.patience_s = None
+    engine.config.end_time_s = 1
+    engine.push(Event(0.5, EventType.passenger_arrival, 0, {"street": 0}))
+    event = engine.pop()
+    engine.now = event.t
+    p = engine.on_arrival(event)
+    assert p.deadline == float("inf")
+    next_event = engine.pop()
+    while next_event != None:
+        assert next_event.kind != EventType.request_timeout
+        next_event = engine.pop()
+
 def test_add_passenger():
     engine = make_engine([], 0.01)
     p = Passenger(7, 10, EdgeLoc(1, 3, 0.5), NodeLoc(2), 310, PassStatus.waiting, None, None, None)

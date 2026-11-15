@@ -87,7 +87,7 @@
     },
     "params":{
         "end_time_s": 1.0,
-        "patience_s": 1.0,
+        "patience_s": null,
         "max_standby_s": 1.0,
         "batch_window_s": 1.0,
         "seed": 1,
