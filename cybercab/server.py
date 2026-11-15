@@ -2,6 +2,8 @@
 import asyncio
 import hashlib
 import json
+import os
+import shutil
 import time
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import asynccontextmanager
@@ -45,6 +47,62 @@ def run_name(scenario: str, request: dict) -> str:
     return "-".join(parts)
 
 
+## run store
+def has_run(name: str) -> bool:
+    return (RESULTS / name).exists()
+
+def save_run(name: str, meta: dict, timeline: list | None):
+    tmp = RESULTS / f".tmp-{name}"
+    if tmp.exists():
+        shutil.rmtree(tmp)
+    tmp.mkdir(parents=True)
+
+    with open(tmp / "meta.json", "w") as f:
+        json.dump(meta, f, indent=2)
+
+    if timeline is not None:
+        with open(tmp / "timeline.json", "w") as f:
+            json.dump(timeline, f, indent=2)
+    os.rename(tmp, RESULTS / name)
+
+def load_run(name: str) -> dict:
+    meta_path = RESULTS / name / "meta.json"
+    if not meta_path.exists():
+        raise FileNotFoundError(f"no run {name}")
+
+    with open(meta_path, "r") as f:
+        meta = json.load(f)
+
+    timeline_path = RESULTS / name / "timeline.json"
+    timeline = None
+    if timeline_path.exists():
+        with open(timeline_path, "r") as f:
+            timeline = json.load(f)
+
+    return {"meta": meta, "timeline": timeline}
+
+def list_history() -> list[dict]:
+    if not RESULTS.exists():
+        return []
+
+    items = []
+    for d in RESULTS.iterdir():
+        if d.name.startswith(".tmp-"):
+            continue
+        meta_path = d / "meta.json"
+        if not meta_path.exists():
+            continue
+        with open(meta_path, "r") as f:
+            meta = json.load(f)
+        items.append({k: meta.get(k) for k in ["name", "scenario", "status", "submitted_at", "finished_at", "summary"]})
+
+    items.sort(key=lambda m: m["submitted_at"], reverse=True)
+    return items
+
+def clear_tmp():
+    clear_tmp = RESULTS.glob(".tmp-*")
+    for d in clear_tmp:
+        shutil.rmtree(d)
 
 
 ## job queue
@@ -168,6 +226,14 @@ if __name__=="__main__":
     print(f"change battery: {run_name('uniform', request2)}")
 
     ## run store
+    print("=======================")
+    save_run(name, {"name": name, "status": "done", "submitted_at": now_time(), "summary": {"served": 3}}, [{"t": 0}])
+    print(f"has_run: {has_run(name)} {has_run('nope')}")
+    print(f"load_run: {load_run(name)}")
+    print(f"history: {[h['name'] for h in list_history()]}")
+
+    shutil.rmtree("dev")
+
     ## job queue
     print("=======================")
     async def try_queue():
