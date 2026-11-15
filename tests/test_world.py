@@ -8,8 +8,8 @@ def test_build_graph_example():
     city = {
         "nodes": [{"id": 0, "x": 0.0, "y": 0.0, "type": "charger"},
                   {"id": 1, "x": 1.0, "y": 0.0, "type": "normal"}],
-        "edges": [{"from": 0, "to": 1, "distance_km": 1.0, "speed_factor": 1.0, "arrival_rate_per_h": 36},
-                  {"from": 1, "to": 0, "distance_km": 1.0, "speed_factor": 1.0, "arrival_rate_per_h": 36}],
+        "edges": [{"from": 0, "to": 1, "distance_mi": 1.0, "speed_factor": 1.0, "arrival_rate_per_h": 36},
+                  {"from": 1, "to": 0, "distance_mi": 1.0, "speed_factor": 1.0, "arrival_rate_per_h": 36}],
     }
     graph = build_graph(city, 30, 0.15)
     for e in [graph.edge(0, 1), graph.edge(1, 0)]:
@@ -21,8 +21,8 @@ def test_build_graph_none_node():
     city = {
         "nodes": [{"id": 0, "x": 0.0, "y": 0.0, "type": "none"},
                   {"id": 1, "x": 1.0, "y": 0.0, "type": "normal"}],
-        "edges": [{"from": 0, "to": 1, "distance_km": 1.0, "speed_factor": 1.0, "arrival_rate_per_h": 36},
-                  {"from": 1, "to": 0, "distance_km": 1.0, "speed_factor": 1.0, "arrival_rate_per_h": 36}],
+        "edges": [{"from": 0, "to": 1, "distance_mi": 1.0, "speed_factor": 1.0, "arrival_rate_per_h": 36},
+                  {"from": 1, "to": 0, "distance_mi": 1.0, "speed_factor": 1.0, "arrival_rate_per_h": 36}],
     }
     graph = build_graph(city, 30, 0.15)
     assert graph.nodes() == [1]
@@ -33,10 +33,10 @@ def small_city(rate):
         "nodes": [{"id": 0, "x": 0.0, "y": 0.0, "type": "charger"},
                   {"id": 1, "x": 1.0, "y": 0.0, "type": "normal"},
                   {"id": 2, "x": 3.0, "y": 0.0, "type": "normal"}],
-        "edges": [{"from": 0, "to": 1, "distance_km": 1.0, "speed_factor": 1.0, "arrival_rate_per_h": rate},
-                  {"from": 1, "to": 0, "distance_km": 1.0, "speed_factor": 1.0, "arrival_rate_per_h": rate},
-                  {"from": 1, "to": 2, "distance_km": 2.0, "speed_factor": 1.0, "arrival_rate_per_h": rate},
-                  {"from": 2, "to": 1, "distance_km": 2.0, "speed_factor": 1.0, "arrival_rate_per_h": rate}],
+        "edges": [{"from": 0, "to": 1, "distance_mi": 1.0, "speed_factor": 1.0, "arrival_rate_per_h": rate},
+                  {"from": 1, "to": 0, "distance_mi": 1.0, "speed_factor": 1.0, "arrival_rate_per_h": rate},
+                  {"from": 1, "to": 2, "distance_mi": 2.0, "speed_factor": 1.0, "arrival_rate_per_h": rate},
+                  {"from": 2, "to": 1, "distance_mi": 2.0, "speed_factor": 1.0, "arrival_rate_per_h": rate}],
     }
     return build_graph(city, 30, 0.15)
 
@@ -44,7 +44,7 @@ def test_build_graph_missing_reverse():
     city = {
         "nodes": [{"id": 0, "x": 0.0, "y": 0.0, "type": "charger"},
                   {"id": 1, "x": 1.0, "y": 0.0, "type": "normal"}],
-        "edges": [{"from": 0, "to": 1, "distance_km": 1.0, "speed_factor": 1.0, "arrival_rate_per_h": 36}],
+        "edges": [{"from": 0, "to": 1, "distance_mi": 1.0, "speed_factor": 1.0, "arrival_rate_per_h": 36}],
     }
     refused = False
     try:
@@ -63,7 +63,7 @@ def test_passenger_streets():
 def test_passenger_same_seed():
     graph = small_city(60)
     streets, rates = passenger_streets(graph)
-    weights = [e.length_km for e in streets]
+    weights = [e.length_mi for e in streets]
     p1 = make_passenger(0, 10, streets[1], 300, streets, weights, random.Random(1))
     p2 = make_passenger(0, 10, streets[1], 300, streets, weights, random.Random(1))
     assert p1 == p2
@@ -72,7 +72,7 @@ def test_passenger_same_seed():
 def test_passenger_on_real_street():
     graph = small_city(60)
     streets, rates = passenger_streets(graph)
-    weights = [e.length_km for e in streets]
+    weights = [e.length_mi for e in streets]
     rng = random.Random(1)
     for i in range(200):
         p = make_passenger(i, 0, streets[1], 300, streets, weights, rng)
@@ -80,13 +80,13 @@ def test_passenger_on_real_street():
             assert p.origin.node in [1, 2]
         else:
             assert (p.origin.u, p.origin.v) == (1, 2)
-            assert 0 < p.origin.s_km < 2.0
+            assert 0 < p.origin.s_mi < 2.0
         loc = p.dest
         if isinstance(loc, NodeLoc):
             assert loc.node in graph.nodes()
         else:
             assert loc.u < loc.v
-            assert 0 < loc.s_km < graph.edge(loc.u, loc.v).length_km
+            assert 0 < loc.s_mi < graph.edge(loc.u, loc.v).length_mi
         assert p.dest != p.origin
 
 def test_next_arrival_average():

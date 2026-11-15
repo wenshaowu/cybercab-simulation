@@ -28,8 +28,8 @@ def energy_to_charger(world, loc: Location) -> float:
         return world.nearest_charger[loc.node][0]
     u = loc.u
     v = loc.v
-    s = loc.s_km
-    length = world.graph.edge(u, v).length_km
+    s = loc.s_mi
+    length = world.graph.edge(u, v).length_mi
     to_u = step_cost(world.graph.edge(v, u), s)[1] + world.nearest_charger[u][0]
     to_v = step_cost(world.graph.edge(u, v), length - s)[1] + world.nearest_charger[v][0]
     return min(to_u, to_v)

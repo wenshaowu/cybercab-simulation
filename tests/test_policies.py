@@ -19,7 +19,7 @@ def test_should_charge_example():
 def grid_world():
     graph, answers = grid2x2()
     streets, rates = passenger_streets(graph)
-    dest_weights = [e.length_km for e in streets]
+    dest_weights = [e.length_mi for e in streets]
     return World(graph, streets, rates, dest_weights, make_stations(graph, 22, 2), nearest_charger(graph), all_pairs(graph), None)
 
 def test_energy_to_charger_node():

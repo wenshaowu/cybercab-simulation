@@ -7,13 +7,13 @@ class Config:
     fleet_size: int
     battery_kwh: float
     initial_frac: float
-    kwh_per_km: float
-    base_speed_kmh: float
+    kwh_per_mi: float
+    base_speed_mph: float
     power_kw: float
     slots: int
     base_fee: float
-    rate_per_km: float
-    cost_per_km: float
+    rate_per_mi: float
+    cost_per_mi: float
     end_time_s: float
     patience_s: float
     max_standby_s: float
@@ -39,13 +39,13 @@ def load_config(data: dict) -> Config:
             fleet_size=data.get("fleet").get("size"),
             battery_kwh=data.get("fleet").get("battery_kwh"),
             initial_frac=data.get("fleet").get("initial_frac"),   
-            kwh_per_km=data.get("fleet").get("kwh_per_km"),
-            base_speed_kmh=data.get("fleet").get("base_speed_kmh"),
+            kwh_per_mi=data.get("fleet").get("kwh_per_mi"),
+            base_speed_mph=data.get("fleet").get("base_speed_mph"),
             power_kw=data.get("stations").get("power_kw"),
             slots=data.get("stations").get("slots"),
             base_fee=data.get("money").get("base_fee"),
-            rate_per_km=data.get("money").get("rate_per_km"),
-            cost_per_km=data.get("money").get("cost_per_km"),
+            rate_per_mi=data.get("money").get("rate_per_mi"),
+            cost_per_mi=data.get("money").get("cost_per_mi"),
             end_time_s=data.get("params").get("end_time_s"),
             patience_s=data.get("params").get("patience_s"),
             max_standby_s=data.get("params").get("max_standby_s"),

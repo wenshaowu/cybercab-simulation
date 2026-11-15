@@ -77,8 +77,8 @@ def test_scan_leg_deplete():
 def test_split_leg_middle():
     start, steps = leg_example()
     driven, left, loc, battery = split_leg(start, steps, 1.0, 0, 65)
-    assert [km for edge, km in driven] == [0.4, 0.5]
-    assert [km for edge, km in left] == [0.5]
+    assert [mi for edge, mi in driven] == [0.4, 0.5]
+    assert [mi for edge, mi in left] == [0.5]
     assert loc == EdgeLoc(0, 1, 0.5)
     assert round(battery, 9) == 0.91
 
@@ -100,12 +100,12 @@ def test_settle_middle():
     engine.settle(cab)
     assert cab.loc == EdgeLoc(0, 1, 0.5)
     assert round(cab.battery_kwh, 9) == 0.91
-    assert [km for edge, km in cab.route] == [0.5]
+    assert [mi for edge, mi in cab.route] == [0.5]
     assert cab.leg_start == 65
     assert cab.available_at == 90
     assert len(engine.log) == 1
     assert engine.log[0].kind == EventType.cab_moved
-    assert round(engine.log[0].data["km"], 9) == 0.9
+    assert round(engine.log[0].data["mi"], 9) == 0.9
 
 def test_is_outdated():
     cab = moving_cab()
@@ -120,7 +120,7 @@ def make_engine(cabs, rate=0.0):
     graph, answers = grid2x2()
     streets, rates = passenger_streets(graph)
     street_rate = [rate for e in streets]
-    dest_weights = [e.length_km for e in streets]
+    dest_weights = [e.length_mi for e in streets]
     world = World(graph, streets, street_rate, dest_weights, make_stations(graph, 22, 1),
                   nearest_charger(graph), all_pairs(graph), None)
     config = load_config(json.load(open("samples/request.json")))
@@ -140,7 +140,7 @@ def test_start_and_finish_leg():
     assert cab.loc == NodeLoc(0)
     assert round(cab.battery_kwh, 9) == 0.86
     assert cab.route == []
-    assert round(engine.log[0].data["km"], 9) == 1.4
+    assert round(engine.log[0].data["mi"], 9) == 1.4
 
 def test_start_leg_deplete():
     cab = moving_cab()

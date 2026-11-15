@@ -38,10 +38,10 @@ class Engine:
             return
 
         driven, left, loc, battery = split_leg(cab.loc, cab.route, cab.battery_kwh, cab.leg_start, self.now)
-        km = sum(km for _, km in driven)
+        mi = sum(mi for _, mi in driven)
         log_event = Event(self.now, EventType.cab_moved, cab.id, {
             "cab": cab.id, "status": cab.status, "start_t": cab.leg_start,
-            "start_loc": cab.loc, "end_loc": loc, "steps": driven, "km": km, "battery": battery})
+            "start_loc": cab.loc, "end_loc": loc, "steps": driven, "mi": mi, "battery": battery})
         self.log.append(log_event)
         
         cab.loc = loc
@@ -121,10 +121,10 @@ class Engine:
                 update_passenger(p, "unassign", self.now)
             cab.passenger = None
 
-    def on_dropoff(self, cab: Cab, trip_km: float):
+    def on_dropoff(self, cab: Cab, trip_mi: float):
         p = self.passengers[cab.passenger]
         update_passenger(p, "dropoff", self.now)
-        log_event = Event(self.now, EventType.dropoff, cab.id, {"cab": cab.id, "passenger": p.id, "trip_km": trip_km})
+        log_event = Event(self.now, EventType.dropoff, cab.id, {"cab": cab.id, "passenger": p.id, "trip_mi": trip_mi})
         self.log.append(log_event)
         cab.passenger = None
         self.set_idle(cab)
@@ -210,12 +210,12 @@ class StationQueue:
 
 ## end of class StationQueue
 
-def drive_step(battery_kwh: float, edge: Edge, km: float, now: float) -> tuple[str, float, float]:
-    t, e = step_cost(edge, km)
+def drive_step(battery_kwh: float, edge: Edge, mi: float, now: float) -> tuple[str, float, float]:
+    t, e = step_cost(edge, mi)
     if battery_kwh >= e:
         return ("arrive", now + t, battery_kwh - e)
     f = battery_kwh / e
-    return ("deplete", now + f * t, f * km)
+    return ("deplete", now + f * t, f * mi)
 
 
 def charge_time(battery_kwh, capacity_kwh, target_frac, power_kw) -> float:
@@ -249,8 +249,8 @@ def start_offset(edge: Edge, loc: Location) -> float:
         return 0.0
 
     if edge.u == loc.u:
-        return loc.s_km
-    return edge.length_km - loc.s_km
+        return loc.s_mi
+    return edge.length_mi - loc.s_mi
 
 def scan_leg(start_loc: Location, steps, battery_kwh: float, start_t: float) -> tuple[str, float, Location, float]:
     if not steps:
@@ -261,13 +261,13 @@ def scan_leg(start_loc: Location, steps, battery_kwh: float, start_t: float) -> 
     loc = start_loc
     offset = start_offset(steps[0][0], start_loc)
 
-    for edge, km in steps:
-        result, a, b = drive_step(battery, edge, km, t)
+    for edge, mi in steps:
+        result, a, b = drive_step(battery, edge, mi, t)
         if result == "deplete":
             return ("deplete", a, step_end(edge, offset + b), 0)
         t = a
         battery = b
-        loc = step_end(edge, offset + km)
+        loc = step_end(edge, offset + mi)
         offset = 0
 
     return ("arrive", t, loc, battery)
@@ -284,21 +284,21 @@ def split_leg(start_loc: Location, steps, battery_kwh: float, start_t: float, no
 
     offset = start_offset(steps[0][0], start_loc)
     for i in range(len(steps)):
-        edge, km = steps[i]
-        step_t, step_e = step_cost(edge, km)
+        edge, mi = steps[i]
+        step_t, step_e = step_cost(edge, mi)
         if t + step_t <= now:
-            driven.append((edge, km))
+            driven.append((edge, mi))
             t += step_t
             battery -= step_e
-            loc = step_end(edge, offset + km)
+            loc = step_end(edge, offset + mi)
             offset = 0
         else:
-            d = km * (now - t) / step_t
+            d = mi * (now - t) / step_t
             if d > 0:
                 driven.append((edge, d))
                 battery -= step_cost(edge, d)[1]
                 loc = step_end(edge, offset + d)
-            left.append((edge, km - d))
+            left.append((edge, mi - d))
             left.extend(steps[i + 1:])
             break
 

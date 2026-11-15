@@ -15,7 +15,7 @@ class Node:
 class Edge:
     u: int
     v: int
-    length_km: float
+    length_mi: float
     speed_factor: float
     travel_time_s: float
     energy_kwh: float
@@ -29,7 +29,7 @@ class NodeLoc:
 class EdgeLoc:
     u: int
     v: int
-    s_km: float # distance from u
+    s_mi: float # distance from u
 
 Location = NodeLoc | EdgeLoc
 
@@ -102,13 +102,13 @@ class EventType(Enum):
 #         passenger_arrival - street or passenger (queued); street, passenger (logged)
 #         cab_arrived       - cab, status
 #         pickup            - cab, passenger
-#         dropoff           - cab, passenger, trip_km
+#         dropoff           - cab, passenger, trip_mi
 #         charge_complete   - cab, station, battery, since (time it reached the station), started (cab ids that start charging now)
 #         request_timeout   - passenger
 #         dispatch_tick     - nothing
 #         standby_timeout   - cab
 #         cab_depleted      - cab, status, passenger
-#         cab_moved         - cab, status, start_t, start_loc, end_loc, steps, km, battery
+#         cab_moved         - cab, status, start_t, start_loc, end_loc, steps, mi, battery
 @dataclass
 class Event:
     t: float
@@ -146,10 +146,10 @@ class Summary:
     wait_p95_s: float
     wait_max_s: float
     ride_avg_s: float
-    empty_km_alloc: float
-    empty_km_repos: float
-    empty_km_charge: float
-    occupied_km: float
+    empty_mi_alloc: float
+    empty_mi_repos: float
+    empty_mi_charge: float
+    occupied_mi: float
     charge_downtime_s: float
     standby_avg_s: float
     standby_max_s: float

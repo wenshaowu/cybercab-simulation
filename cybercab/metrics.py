@@ -29,11 +29,11 @@ def summarize(passengers: list[Passenger], cabs: list[Cab], log: list[Event], co
     ride_avg_s = sum(rides) / len(rides) if len(rides) > 0 else 0.0
 
     ## cab metrics
-    empty_km_alloc = 0.0
-    empty_km_repos = 0.0
-    empty_km_charge = 0.0
-    occupied_km = 0.0
-    total_km = 0.0
+    empty_mi_alloc = 0.0
+    empty_mi_repos = 0.0
+    empty_mi_charge = 0.0
+    occupied_mi = 0.0
+    total_mi = 0.0
     revenue = 0.0
     charge_downtime_s = 0.0
     moving = {}
@@ -41,21 +41,21 @@ def summarize(passengers: list[Passenger], cabs: list[Cab], log: list[Event], co
     depleted_at = {}
     for e in log:
         if e.kind == EventType.cab_moved:
-            km = e.data["km"]
+            mi = e.data["mi"]
             status = e.data["status"]
             cab_id = e.data["cab"]
             if status == CabStatus.to_pickup:
-                empty_km_alloc += km
+                empty_mi_alloc += mi
             elif status == CabStatus.repositioning:
-                empty_km_repos += km
+                empty_mi_repos += mi
             elif status == CabStatus.to_charger:
-                empty_km_charge += km
+                empty_mi_charge += mi
             elif status == CabStatus.occupied:
-                occupied_km += km
-            total_km += km
+                occupied_mi += mi
+            total_mi += mi
             moving[cab_id] = moving.get(cab_id, 0) + (e.t - e.data["start_t"])
         elif e.kind == EventType.dropoff:
-            revenue += config.base_fee + config.rate_per_km * e.data["trip_km"]
+            revenue += config.base_fee + config.rate_per_mi * e.data["trip_mi"]
         elif e.kind == EventType.charge_complete:
             cab_id = e.data["cab"]
             spent = e.t - e.data["since"]
@@ -63,7 +63,7 @@ def summarize(passengers: list[Passenger], cabs: list[Cab], log: list[Event], co
             charging[cab_id] = charging.get(cab_id, 0) + spent
         elif e.kind == EventType.cab_depleted:
             depleted_at[e.data["cab"]] = e.t
-    cost = config.cost_per_km * total_km
+    cost = config.cost_per_mi * total_mi
     profit = revenue - cost
 
     ## stranded and idle time metrics
@@ -93,10 +93,10 @@ def summarize(passengers: list[Passenger], cabs: list[Cab], log: list[Event], co
         wait_p95_s=wait_p95_s,
         wait_max_s=wait_max_s,
         ride_avg_s=ride_avg_s,
-        empty_km_alloc=empty_km_alloc,
-        empty_km_repos=empty_km_repos,
-        empty_km_charge=empty_km_charge,
-        occupied_km=occupied_km,
+        empty_mi_alloc=empty_mi_alloc,
+        empty_mi_repos=empty_mi_repos,
+        empty_mi_charge=empty_mi_charge,
+        occupied_mi=occupied_mi,
         charge_downtime_s=charge_downtime_s,
         standby_avg_s=standby_avg_s,
         standby_max_s=standby_max_s,
@@ -118,14 +118,14 @@ def to_timeline(log: list[Event], graph, passengers: dict[int, Passenger], capac
             steps = e.data["steps"]
             if len(steps) == 0:
                 continue
-            energies = [step_cost(edge, km)[1] for edge, km in steps]
+            energies = [step_cost(edge, mi)[1] for edge, mi in steps]
             battery = e.data["battery"] + sum(energies)
             t = e.data["start_t"]
             loc = e.data["start_loc"]
             offset = start_offset(steps[0][0], loc)
-            for i, (edge, km) in enumerate(steps):
-                step_t = step_cost(edge, km)[0]
-                end = step_end(edge, offset + km)
+            for i, (edge, mi) in enumerate(steps):
+                step_t = step_cost(edge, mi)[0]
+                end = step_end(edge, offset + mi)
                 x0, y0 = location_xy(graph, loc)
                 x1, y1 = location_xy(graph, end)
                 battery -= energies[i]
