@@ -8,6 +8,33 @@
   <body>
     <h1>CyberCab (dev page)</h1>
 
+    <h2>Map editor</h2>
+    node 0 (0, 0)
+    <select id="node0" onchange="updateStreet()">
+      <option value="normal">open</option>
+      <option value="charger">charger</option>
+      <option value="none">closed</option>
+    </select><br>
+
+    node 1 (1, 0)
+    <select id="node1" onchange="updateStreet()">
+      <option value="normal">open</option>
+      <option value="charger">charger</option>
+      <option value="none">closed</option>
+    </select><br>
+
+    street 0 - 1 <input id="streetOpen" type="checkbox" checked> open<br>
+    length (mi) <input id="length" type="number" value="10"><br>
+    speed limit (mph) <input id="speed" type="number" value="25"><br>
+    passengers per hour <input id="rate" type="number" value="1"><br>
+
+    charger power (kW) <input id="power" type="number" value="1"><br>
+    charger slots <input id="slots" type="number" value="1"><br>
+
+    scenario name <input id="scenarioName"><br>
+    <button onclick="saveScenario()">Save as new scenario</button>
+    <pre id="saveOut"></pre>
+
     <h2>Submit</h2>
     scenario <select id="scenario"></select><br>
 
@@ -65,6 +92,17 @@
     <pre id="runOut"></pre>
 
     <script>
+      // run settings the form does not show yet; hard-coded for now
+      const DEFAULT_SETTINGS = {
+        fleet: { size: 2, battery_kwh: 1.0, initial_frac: 1.0, kwh_per_mi: 1.0 },
+        money: { base_fee: 1.0, rate_per_mi: 1.0, cost_per_mi: 1.0 },
+        params: {
+          end_time_s: 1.0, patience_s: null, max_standby_s: 1.0, batch_window_s: 1.0, seed: 1,
+          margin_kwh: 1.0, low_frac: 0.0, high_frac: 1.0, alpha: 1.0, tau_s: 1.0, horizon_s: 1.0, max_batch: 1
+        },
+        strategy: { feasibility: "aware", charging: "reactive", scope: "per_cab", dispatch: "greedy", search: "ucs" }
+      };
+
       function value(id) {
         return document.getElementById(id).value;
       }
@@ -75,6 +113,49 @@
         document.getElementById(outId).textContent = JSON.stringify(data, null, 2);
       }
 
+      // a closed node closes its street, and the street cannot be opened again until the node is open
+      function updateStreet() {
+        const closed = value("node0") === "none" || value("node1") === "none";
+        const box = document.getElementById("streetOpen");
+        box.disabled = closed;
+        if (closed) box.checked = false;
+      }
+
+      function buildCity() {
+        const nodes = [
+          { id: 0, x: 0.0, y: 0.0, type: value("node0") },
+          { id: 1, x: 1.0, y: 0.0, type: value("node1") }
+        ];
+        const edges = [];
+        if (document.getElementById("streetOpen").checked) {
+          // one street on screen = two lines in the JSON, half the passengers each way
+          const street = {
+            distance_mi: Number(value("length")),
+            speed_mph: Number(value("speed")),
+            arrival_rate_per_h: Number(value("rate")) / 2
+          };
+          edges.push({ from: 0, to: 1, ...street });
+          edges.push({ from: 1, to: 0, ...street });
+        }
+        return { nodes: nodes, edges: edges };
+      }
+
+      async function saveScenario() {
+        const body = {
+          name: value("scenarioName"),
+          city: buildCity(),
+          stations: { power_kw: Number(value("power")), slots: Number(value("slots")) }
+        };
+        const res = await fetch("/api/scenarios", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        document.getElementById("saveOut").textContent = JSON.stringify(data, null, 2);
+        loadScenarios();
+      }
+
       async function loadScenarios() {
         const res = await fetch("/api/scenarios");
         const names = await res.json();
@@ -83,22 +164,22 @@
 
       async function submitRun() {
         const scenario = value("scenario");
-        const request = await (await fetch(`/api/scenarios/${scenario}`)).json();
-        request.strategy = {
+        const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)); // a copy, so the defaults stay unchanged
+        settings.strategy = {
           dispatch: value("dispatch"),
           search: value("search"),
           feasibility: value("feasibility"),
           charging: value("charging"),
           scope: value("scope")
         };
-        request.fleet.size = Number(value("fleetSize"));
-        request.params.seed = Number(value("seed"));
-        request.params.patience_s = value("patience") === "" ? null : Number(value("patience"));
+        settings.fleet.size = Number(value("fleetSize"));
+        settings.params.seed = Number(value("seed"));
+        settings.params.patience_s = value("patience") === "" ? null : Number(value("patience"));
 
         const res = await fetch("/api/runs", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ scenario: scenario, request: request })
+          body: JSON.stringify({ scenario: scenario, settings: settings })
         });
         const data = await res.json();
         document.getElementById("submitOut").textContent = JSON.stringify(data, null, 2);

@@ -3,6 +3,7 @@ import asyncio
 import hashlib
 import json
 import os
+import re
 import shutil
 import time
 from concurrent.futures import ProcessPoolExecutor
@@ -15,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 
 from cybercab.config import load_config
 from cybercab.simulation import run
+from cybercab.world import build_graph
 
 RESULTS = Path("results")
 SCENARIOS = Path("scenarios")
@@ -105,6 +107,58 @@ def clear_tmp():
         shutil.rmtree(d)
 
 
+## scenarios
+def load_scenario(name: str) -> dict:
+    path = SCENARIOS / f"{name}.json"
+    if not path.exists():
+        raise FileNotFoundError(f"no scenario {name}")
+    with open(path, "r") as f:
+        return json.load(f)
+
+def check_scenario(city: dict, stations: dict):
+    graph = build_graph(city, 1.0)
+    nodes = graph.nodes()
+    if len(nodes) == 0:
+        raise ValueError("no open nodes")
+    if len(graph.chargers()) == 0:
+        raise ValueError("needs at least one charger")
+    if stations["power_kw"] <= 0 or stations["slots"] < 1:
+        raise ValueError("charger power must be > 0 and slots at least 1")
+
+    seen = {nodes[0]}
+    todo = [nodes[0]]
+    while todo:
+        n = todo.pop()
+        for e in graph.out_edges(n):
+            if e.v not in seen:
+                seen.add(e.v)
+                todo.append(e.v)
+    if len(seen) != len(nodes):
+        raise ValueError("open nodes are not all connected")
+
+    rate = 0.0
+    for n in nodes:
+        for e in graph.out_edges(n):
+            rate += e.rate_per_s
+    if rate <= 0:
+        raise ValueError("passenger rate is 0 on every street")
+
+def find_same_scenario(city: dict, stations: dict) -> str | None:
+    if not SCENARIOS.exists():
+        return None
+    for p in SCENARIOS.glob("*.json"):
+        with open(p, "r") as f:
+            other = json.load(f)
+        if other.get("city") == city and other.get("stations") == stations:
+            return p.stem
+    return None
+
+def save_scenario(name: str, city: dict, stations: dict):
+    SCENARIOS.mkdir(exist_ok=True)
+    with open(SCENARIOS / f"{name}.json", "w") as f:
+        json.dump({"city": city, "stations": stations}, f, indent=2)
+
+
 ## job queue
 def run_job(request: dict) -> dict:
     if USE_FAKE:
@@ -162,19 +216,41 @@ def list_scenarios() -> list[str]:
 
 @app.get("/api/scenarios/{name}")
 def get_scenario(name: str) -> dict:
-    path = SCENARIOS / f"{name}.json"
-    if not path.exists():
+    try:
+        return load_scenario(name)
+    except FileNotFoundError:
         raise HTTPException(404, f"no scenario {name}")
-    with path.open() as f:
-        return json.load(f)
+
+@app.post("/api/scenarios")
+def create_scenario(body: dict) -> dict:
+    name = body.get("name", "")
+    if re.fullmatch(r"[A-Za-z0-9_-]+", name) is None:
+        raise HTTPException(400, "name: letters, digits, - and _ only")
+    if (SCENARIOS / f"{name}.json").exists():
+        raise HTTPException(409, f"scenario {name} already exists")
+    try:
+        city = body["city"]
+        stations = body["stations"]
+        check_scenario(city, stations)
+    except (KeyError, ValueError, TypeError) as e:
+        raise HTTPException(400, f"bad scenario: {e}")
+    same = find_same_scenario(city, stations)
+    if same is not None:
+        raise HTTPException(409, f"same map already saved as {same}")
+    save_scenario(name, city, stations)
+    return {"name": name}
 
 
 @app.post("/api/runs")
 async def submit(body: dict) -> dict:
-    scenario = body.get("scenario", "custom")
-    if "request" not in body:
-        raise HTTPException(400, "missing request")
-    request = body["request"]
+    if "scenario" not in body or "settings" not in body:
+        raise HTTPException(400, "missing scenario or settings")
+    scenario = body["scenario"]
+    try:
+        sc = load_scenario(scenario)
+    except FileNotFoundError:
+        raise HTTPException(404, f"no scenario {scenario}")
+    request = {"city": sc["city"], "stations": sc["stations"], **body["settings"]}
     try:
         load_config(request)
         name = run_name(scenario, request)
@@ -232,20 +308,39 @@ if __name__=="__main__":
     print(f"load_run: {load_run(name)}")
     print(f"history: {[h['name'] for h in list_history()]}")
 
-    shutil.rmtree("dev")
+    ## scenarios
+    print("=======================")
+    SCENARIOS = Path("dev/scenarios")
+    city = {"nodes": [{"id": 0, "x": 0.0, "y": 0.0, "type": "charger"},
+                      {"id": 1, "x": 1.0, "y": 0.0, "type": "normal"}],
+            "edges": [{"from": 0, "to": 1, "distance_mi": 10.0, "speed_mph": 25.0, "arrival_rate_per_h": 0.5},
+                      {"from": 1, "to": 0, "distance_mi": 10.0, "speed_mph": 25.0, "arrival_rate_per_h": 0.5}]}
+    stations = {"power_kw": 1.0, "slots": 1}
+    check_scenario(city, stations)
+    print("check two nodes: ok")
+    no_street = {"nodes": city["nodes"], "edges": []}
+    try:
+        check_scenario(no_street, stations)
+    except ValueError as e:
+        print(f"check no street: {e}")
+    print(f"same before save: {find_same_scenario(city, stations)}")
+    save_scenario("two-nodes", city, stations)
+    print(f"same after save: {find_same_scenario(city, stations)}")
+    print(f"load_scenario: {load_scenario('two-nodes')}")
 
     ## job queue
     print("=======================")
+    settings = {k: request[k] for k in ["fleet", "money", "params", "strategy"]}
     async def try_queue():
         async with lifespan(app):
-            request2 = json.loads(json.dumps(request))
-            request2["params"]["seed"] = 2
-            request3 = json.loads(json.dumps(request))
-            request3["params"]["seed"] = 3
-            print(f"submit seed 1: {await submit({'scenario': 'uniform', 'request': request})}")
-            print(f"submit seed 2: {await submit({'scenario': 'uniform', 'request': request2})}")
-            print(f"submit seed 3: {await submit({'scenario': 'uniform', 'request': request3})}")
-            print(f"submit seed 2 again: {await submit({'scenario': 'uniform', 'request': request2})}")
+            settings2 = json.loads(json.dumps(settings))
+            settings2["params"]["seed"] = 2
+            settings3 = json.loads(json.dumps(settings))
+            settings3["params"]["seed"] = 3
+            print(f"submit seed 1: {await submit({'scenario': 'two-nodes', 'settings': settings})}")
+            print(f"submit seed 2: {await submit({'scenario': 'two-nodes', 'settings': settings2})}")
+            print(f"submit seed 3: {await submit({'scenario': 'two-nodes', 'settings': settings3})}")
+            print(f"submit seed 2 again: {await submit({'scenario': 'two-nodes', 'settings': settings2})}")
             await asyncio.sleep(1)
             print(f"queue after 1 s: {get_queue()}")
             await asyncio.sleep(5)
@@ -254,3 +349,5 @@ if __name__=="__main__":
             print(f"queue after 11 s: {get_queue()}")
             print(f"history: {[h['name'] for h in list_history()]}")
     asyncio.run(try_queue())
+
+    shutil.rmtree("dev")
