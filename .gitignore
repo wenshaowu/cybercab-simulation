@@ -15,3 +15,7 @@ Thumbs.db
 *.synctex.gz
 *.synctex(busy)
 
+results/
+*.pem
+__pycache__/
+out.json
