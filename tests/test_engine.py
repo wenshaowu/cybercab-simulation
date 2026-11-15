@@ -22,11 +22,11 @@ def test_queue_time_first():
     assert engine.pop().t == 500
 
 def test_drive_step_deplete():
-    edge = Edge(0, 1, 1.0, 1.0, 120.0, 0.15, 0.0)
+    edge = Edge(0, 1, 1.0, 30.0, 120.0, 0.15, 0.0)
     assert drive_step(0.075, edge, 1.0, 0) == ("deplete", 60, 0.5)
 
 def test_drive_step_exact():
-    edge = Edge(0, 1, 1.0, 1.0, 120.0, 0.15, 0.0)
+    edge = Edge(0, 1, 1.0, 30.0, 120.0, 0.15, 0.0)
     assert drive_step(0.15, edge, 1.0, 0) == ("arrive", 120, 0.0)
 
 def test_station_queue_example():

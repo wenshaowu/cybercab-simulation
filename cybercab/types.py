@@ -16,7 +16,7 @@ class Edge:
     u: int
     v: int
     length_mi: float
-    speed_factor: float
+    speed_mph: float
     travel_time_s: float
     energy_kwh: float
     rate_per_s: float

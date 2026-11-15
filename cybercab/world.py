@@ -7,7 +7,7 @@ from cybercab.types import Node, Edge, Location, NodeLoc, EdgeLoc, Passenger, Pa
 from cybercab.graph import SimpleCityGraph
 from cybercab.config import Config
 
-def build_graph(city: dict, base_speed_mph: float, kwh_per_mi: float) -> SimpleCityGraph:
+def build_graph(city: dict, kwh_per_mi: float) -> SimpleCityGraph:
     nodes = []
     all_ids = set()
     kept = set()
@@ -28,20 +28,22 @@ def build_graph(city: dict, base_speed_mph: float, kwh_per_mi: float) -> SimpleC
         if reverse not in lines:
             raise ValueError(f"Edge from {s['from']} to {s['to']} has no reverse edge")
         if lines[reverse]["distance_mi"] != s["distance_mi"]:
-            raise ValueError(f"Edge from {s['from']} to {s['to']} has a different distance from its reverse edge")
+            raise ValueError(f"Edge from {s['from']} to {s['to']} reverse edge distance mismatch")
+        if lines[reverse]["speed_mph"] != s["speed_mph"]:
+            raise ValueError(f"Edge from {s['from']} to {s['to']} reverse edge speed mismatch")
 
     edges = []
     for s in city["edges"]:
         if s["from"] not in all_ids or s["to"] not in all_ids:
             raise ValueError(f"Edge from {s['from']} to {s['to']} has invalid node id")
-        if s["distance_mi"] <= 0 or s["speed_factor"] <= 0:
+        if s["distance_mi"] <= 0 or s["speed_mph"] <= 0:
             raise ValueError(f"Edge from {s['from']} to {s['to']} has invalid distance or speed")
         if s["from"] not in kept or s["to"] not in kept:
             continue
-        time = s["distance_mi"] / (base_speed_mph * s["speed_factor"]) * 3600
+        time = s["distance_mi"] / s["speed_mph"] * 3600
         energy = s["distance_mi"] * kwh_per_mi
         rate = s["arrival_rate_per_h"] / 3600
-        edges.append(Edge(s["from"], s["to"], s["distance_mi"], s["speed_factor"], time, energy, rate))
+        edges.append(Edge(s["from"], s["to"], s["distance_mi"], s["speed_mph"], time, energy, rate))
 
     return SimpleCityGraph(nodes, edges)
 
@@ -169,7 +171,7 @@ def make_stations(graph, power_kw: float, slots: int) -> list[Station]:
     return stations
 
 def setup_world(config: Config) -> World:
-    graph = build_graph(config.city, config.base_speed_mph, config.kwh_per_mi)
+    graph = build_graph(config.city, config.kwh_per_mi)
     stations = make_stations(graph, config.power_kw, config.slots)
     streets, street_rate = passenger_streets(graph)
     dest_weights = [e.length_mi for e in streets]

@@ -8,10 +8,10 @@ def test_build_graph_example():
     city = {
         "nodes": [{"id": 0, "x": 0.0, "y": 0.0, "type": "charger"},
                   {"id": 1, "x": 1.0, "y": 0.0, "type": "normal"}],
-        "edges": [{"from": 0, "to": 1, "distance_mi": 1.0, "speed_factor": 1.0, "arrival_rate_per_h": 36},
-                  {"from": 1, "to": 0, "distance_mi": 1.0, "speed_factor": 1.0, "arrival_rate_per_h": 36}],
+        "edges": [{"from": 0, "to": 1, "distance_mi": 1.0, "speed_mph": 30.0, "arrival_rate_per_h": 36},
+                  {"from": 1, "to": 0, "distance_mi": 1.0, "speed_mph": 30.0, "arrival_rate_per_h": 36}],
     }
-    graph = build_graph(city, 30, 0.15)
+    graph = build_graph(city, 0.15)
     for e in [graph.edge(0, 1), graph.edge(1, 0)]:
         assert e.travel_time_s == 120.0
         assert e.energy_kwh == 0.15
@@ -21,10 +21,10 @@ def test_build_graph_none_node():
     city = {
         "nodes": [{"id": 0, "x": 0.0, "y": 0.0, "type": "none"},
                   {"id": 1, "x": 1.0, "y": 0.0, "type": "normal"}],
-        "edges": [{"from": 0, "to": 1, "distance_mi": 1.0, "speed_factor": 1.0, "arrival_rate_per_h": 36},
-                  {"from": 1, "to": 0, "distance_mi": 1.0, "speed_factor": 1.0, "arrival_rate_per_h": 36}],
+        "edges": [{"from": 0, "to": 1, "distance_mi": 1.0, "speed_mph": 30.0, "arrival_rate_per_h": 36},
+                  {"from": 1, "to": 0, "distance_mi": 1.0, "speed_mph": 30.0, "arrival_rate_per_h": 36}],
     }
-    graph = build_graph(city, 30, 0.15)
+    graph = build_graph(city, 0.15)
     assert graph.nodes() == [1]
     assert graph.out_edges(1) == []
 
@@ -33,22 +33,22 @@ def small_city(rate):
         "nodes": [{"id": 0, "x": 0.0, "y": 0.0, "type": "charger"},
                   {"id": 1, "x": 1.0, "y": 0.0, "type": "normal"},
                   {"id": 2, "x": 3.0, "y": 0.0, "type": "normal"}],
-        "edges": [{"from": 0, "to": 1, "distance_mi": 1.0, "speed_factor": 1.0, "arrival_rate_per_h": rate},
-                  {"from": 1, "to": 0, "distance_mi": 1.0, "speed_factor": 1.0, "arrival_rate_per_h": rate},
-                  {"from": 1, "to": 2, "distance_mi": 2.0, "speed_factor": 1.0, "arrival_rate_per_h": rate},
-                  {"from": 2, "to": 1, "distance_mi": 2.0, "speed_factor": 1.0, "arrival_rate_per_h": rate}],
+        "edges": [{"from": 0, "to": 1, "distance_mi": 1.0, "speed_mph": 30.0, "arrival_rate_per_h": rate},
+                  {"from": 1, "to": 0, "distance_mi": 1.0, "speed_mph": 30.0, "arrival_rate_per_h": rate},
+                  {"from": 1, "to": 2, "distance_mi": 2.0, "speed_mph": 30.0, "arrival_rate_per_h": rate},
+                  {"from": 2, "to": 1, "distance_mi": 2.0, "speed_mph": 30.0, "arrival_rate_per_h": rate}],
     }
-    return build_graph(city, 30, 0.15)
+    return build_graph(city, 0.15)
 
 def test_build_graph_missing_reverse():
     city = {
         "nodes": [{"id": 0, "x": 0.0, "y": 0.0, "type": "charger"},
                   {"id": 1, "x": 1.0, "y": 0.0, "type": "normal"}],
-        "edges": [{"from": 0, "to": 1, "distance_mi": 1.0, "speed_factor": 1.0, "arrival_rate_per_h": 36}],
+        "edges": [{"from": 0, "to": 1, "distance_mi": 1.0, "speed_mph": 30.0, "arrival_rate_per_h": 36}],
     }
     refused = False
     try:
-        build_graph(city, 30, 0.15)
+        build_graph(city, 0.15)
     except ValueError:
         refused = True
     assert refused
