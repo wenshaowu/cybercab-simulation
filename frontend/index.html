@@ -9,11 +9,16 @@
     <h1>CyberCab Simulation</h1>
 
     <h2>Map editor</h2>
+    load scenario <select id="loadName"></select>
+    <button onclick="loadScenario()">Load</button><br>
+    <pre id="loadOut"></pre>
+
     <div id="nodes"></div>
     <div id="streets"></div>
 
     scenario name <input id="scenarioName"><br>
     <button onclick="saveScenario()">Save new scenario</button>
+    <button onclick="resetEditor()">Reset</button>
     <pre id="saveOut"></pre>
 
     <h2>Submit</h2>
@@ -143,6 +148,13 @@
         document.getElementById("streets").innerHTML = html;
       }
 
+      function resetEditor() {
+        makeEditor();
+        setValue("scenarioName", "");
+        document.getElementById("loadOut").textContent = "";
+        document.getElementById("saveOut").textContent = "";
+      }
+
       function updateNode(id) {
         const fields = document.getElementById("charger" + id);
         if (value("node" + id) === "charger") {
@@ -214,6 +226,49 @@
           html += "<option>" + n + "</option>";
         }
         document.getElementById("scenario").innerHTML = html;
+        document.getElementById("loadName").innerHTML = html;
+      }
+
+      function findEdge(city, a, b) {
+        for (const e of city.edges) {
+          if (e.from === a && e.to === b) {
+            return e;
+          }
+        }
+        return null;
+      }
+
+      async function loadScenario() {
+        const name = value("loadName");
+        const res = await fetch("/api/scenarios/" + name);
+        const data = await res.json();
+        const city = data.city;
+        if (city.nodes.length !== NODES.length) {
+          document.getElementById("loadOut").textContent = name + " has " + city.nodes.length + " nodes, the editor has " + NODES.length;
+          return;
+        }
+
+        for (const n of city.nodes) {
+          setValue("node" + n.id, n.type);
+          if (n.type === "charger") {
+            setValue("power" + n.id, n.power_kw);
+            setValue("slots" + n.id, n.slots);
+          }
+          updateNode(n.id);
+        }
+
+        for (const s of STREETS) {
+          const id = s[0] + "_" + s[1];
+          const e = findEdge(city, s[0], s[1]);
+          if (e === null) {
+            document.getElementById("open" + id).checked = false;
+          } else {
+            document.getElementById("open" + id).checked = true;
+            setValue("length" + id, e.distance_mi);
+            setValue("speed" + id, e.speed_mph);
+            setValue("rate" + id, e.arrival_rate_per_h * 2);
+          }
+        }
       }
 
       async function showDefaults() {
