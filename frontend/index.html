@@ -6,33 +6,17 @@
   </head>
 
   <body>
-    <h1>CyberCab (dev page)</h1>
+    <h1>CyberCab Simulation</h1>
 
     <h2>Map editor</h2>
-    node 0 (0, 0)
-    <select id="node0" onchange="updateStreet()">
-      <option value="normal">open</option>
-      <option value="charger">charger</option>
-      <option value="none">closed</option>
-    </select><br>
-
-    node 1 (1, 0)
-    <select id="node1" onchange="updateStreet()">
-      <option value="normal">open</option>
-      <option value="charger">charger</option>
-      <option value="none">closed</option>
-    </select><br>
-
-    street 0 - 1 <input id="streetOpen" type="checkbox" checked> open<br>
-    length (mi) <input id="length" type="number" value="10"><br>
-    speed limit (mph) <input id="speed" type="number" value="25"><br>
-    passengers per hour <input id="rate" type="number" value="1"><br>
+    <div id="nodes"></div>
+    <div id="streets"></div>
 
     charger power (kW) <input id="power" type="number" value="1"><br>
     charger slots <input id="slots" type="number" value="1"><br>
 
     scenario name <input id="scenarioName"><br>
-    <button onclick="saveScenario()">Save as new scenario</button>
+    <button onclick="saveScenario()">Save new scenario</button>
     <pre id="saveOut"></pre>
 
     <h2>Submit</h2>
@@ -73,7 +57,7 @@
 
     seed <input id="seed" type="number" value="1"><br>
 
-    passenger patience (s, empty = never cancel) <input id="patience" type="number"><br>
+    passenger patience (sec | leave blank implies waiting forever) <input id="patience" type="number"><br>
 
     <button onclick="submitRun()">Submit</button>
     <pre id="submitOut"></pre>
@@ -91,16 +75,41 @@
     <button onclick="show('/api/runs/' + document.getElementById('name').value, 'runOut')">Get run</button>
     <pre id="runOut"></pre>
 
+
     <script>
-      // run settings the form does not show yet; hard-coded for now
       const DEFAULT_SETTINGS = {
-        fleet: { size: 2, battery_kwh: 1.0, initial_frac: 1.0, kwh_per_mi: 1.0 },
-        money: { base_fee: 1.0, rate_per_mi: 1.0, cost_per_mi: 1.0 },
-        params: {
-          end_time_s: 1.0, patience_s: null, max_standby_s: 1.0, batch_window_s: 1.0, seed: 1,
-          margin_kwh: 1.0, low_frac: 0.0, high_frac: 1.0, alpha: 1.0, tau_s: 1.0, horizon_s: 1.0, max_batch: 1
+        fleet: { 
+          size: 2, 
+          battery_kwh: 1.0, 
+          initial_frac: 1.0, 
+          kwh_per_mi: 1.0 
         },
-        strategy: { feasibility: "aware", charging: "reactive", scope: "per_cab", dispatch: "greedy", search: "ucs" }
+        money: { 
+          base_fee: 1.0, 
+          rate_per_mi: 1.0, 
+          cost_per_mi: 1.0 
+        },
+        params: {
+          end_time_s: 1.0, 
+          patience_s: null, 
+          max_standby_s: 1.0, 
+          batch_window_s: 1.0, 
+          seed: 1,
+          margin_kwh: 1.0, 
+          low_frac: 0.0, 
+          high_frac: 1.0, 
+          alpha: 1.0, 
+          tau_s: 1.0, 
+          horizon_s: 1.0, 
+          max_batch: 1
+        },
+        strategy: { 
+          feasibility: "aware", 
+          charging: "reactive", 
+          scope: "per_cab", 
+          dispatch: "greedy", 
+          search: "ucs" 
+        }
       };
 
       function value(id) {
@@ -113,29 +122,67 @@
         document.getElementById(outId).textContent = JSON.stringify(data, null, 2);
       }
 
-      // a closed node closes its street, and the street cannot be opened again until the node is open
-      function updateStreet() {
-        const closed = value("node0") === "none" || value("node1") === "none";
-        const box = document.getElementById("streetOpen");
-        box.disabled = closed;
-        if (closed) box.checked = false;
+      const NODES = [
+        { id: 0, x: 0.0, y: 0.0 },
+        { id: 1, x: 1.0, y: 0.0 },
+        { id: 2, x: 0.0, y: 1.0 },
+        { id: 3, x: 1.0, y: 1.0 }
+      ];
+      const STREETS = [[0, 1], [2, 3], [0, 2], [1, 3]];
+
+      function makeEditor() {
+        let html = "";
+        for (const n of NODES) {
+          html += "node " + n.id + " (" + n.x + ", " + n.y + ") ";
+          html += "<select id='node" + n.id + "' onchange='updateStreets()'>";
+          html += "<option value='normal'>open</option>";
+          html += "<option value='charger'>charger</option>";
+          html += "<option value='none'>closed</option>";
+          html += "</select><br>";
+        }
+        document.getElementById("nodes").innerHTML = html;
+
+        html = "";
+        for (const s of STREETS) {
+          const id = s[0] + "_" + s[1];
+          html += "street " + s[0] + " - " + s[1] + " ";
+          html += "<input id='open" + id + "' type='checkbox' checked> open ";
+          html += "length (mi) <input id='length" + id + "' type='number' value='10'> ";
+          html += "speed limit (mph) <input id='speed" + id + "' type='number' value='25'> ";
+          html += "passengers per hour <input id='rate" + id + "' type='number' value='1'><br>";
+        }
+        document.getElementById("streets").innerHTML = html;
+      }
+
+      function updateStreets() {
+        for (const s of STREETS) {
+          const id = s[0] + "_" + s[1];
+          const box = document.getElementById("open" + id);
+          if (value("node" + s[0]) === "none" || value("node" + s[1]) === "none") {
+            box.disabled = true;
+            box.checked = false;
+          } else {
+            box.disabled = false;
+          }
+        }
       }
 
       function buildCity() {
-        const nodes = [
-          { id: 0, x: 0.0, y: 0.0, type: value("node0") },
-          { id: 1, x: 1.0, y: 0.0, type: value("node1") }
-        ];
+        const nodes = [];
+        for (const n of NODES) {
+          nodes.push({ id: n.id, x: n.x, y: n.y, type: value("node" + n.id) });
+        }
+
         const edges = [];
-        if (document.getElementById("streetOpen").checked) {
-          // one street on screen = two lines in the JSON, half the passengers each way
-          const street = {
-            distance_mi: Number(value("length")),
-            speed_mph: Number(value("speed")),
-            arrival_rate_per_h: Number(value("rate")) / 2
-          };
-          edges.push({ from: 0, to: 1, ...street });
-          edges.push({ from: 1, to: 0, ...street });
+        for (const s of STREETS) {
+          const id = s[0] + "_" + s[1];
+          if (document.getElementById("open" + id).checked) {
+            const length = Number(value("length" + id));
+            const speed = Number(value("speed" + id));
+            const rate = Number(value("rate" + id)) / 2;
+            edges.push({ from: s[0], to: s[1], distance_mi: length, speed_mph: speed, arrival_rate_per_h: rate });
+            edges.push({ from: s[1], to: s[0], distance_mi: length, speed_mph: speed, arrival_rate_per_h: rate });
+          }
         }
         return { nodes: nodes, edges: edges };
       }
@@ -159,12 +206,16 @@
       async function loadScenarios() {
         const res = await fetch("/api/scenarios");
         const names = await res.json();
-        document.getElementById("scenario").innerHTML = names.map(n => `<option>${n}</option>`).join("");
+        let html = "";
+        for (const n of names) {
+          html += "<option>" + n + "</option>";
+        }
+        document.getElementById("scenario").innerHTML = html;
       }
 
       async function submitRun() {
         const scenario = value("scenario");
-        const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)); // a copy, so the defaults stay unchanged
+        const settings = structuredClone(DEFAULT_SETTINGS);
         settings.strategy = {
           dispatch: value("dispatch"),
           search: value("search"),
@@ -174,7 +225,11 @@
         };
         settings.fleet.size = Number(value("fleetSize"));
         settings.params.seed = Number(value("seed"));
-        settings.params.patience_s = value("patience") === "" ? null : Number(value("patience"));
+        if (value("patience") === "") {
+          settings.params.patience_s = null; // null = no deadline
+        } else {
+          settings.params.patience_s = Number(value("patience"));
+        }
 
         const res = await fetch("/api/runs", {
           method: "POST",
@@ -186,6 +241,7 @@
         document.getElementById("name").value = data.name;
       }
 
+      makeEditor();
       loadScenarios();
     </script>
   </body>
