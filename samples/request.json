@@ -1,7 +1,7 @@
 {
     "city":{
         "nodes":[
-            {"id": 0, "x": 0.0, "y": 0.0, "type": "charger"},
+            {"id": 0, "x": 0.0, "y": 0.0, "type": "charger", "power_kw": 1.0, "slots": 3},
             {"id": 1, "x": 1.0, "y": 0.0, "type": "normal"},
             {"id": 2, "x": 2.0, "y": 0.0, "type": "normal"},
             {"id": 3, "x": 3.0, "y": 0.0, "type": "normal"},
@@ -10,11 +10,11 @@
             {"id": 6, "x": 0.0, "y": 3.0, "type": "normal"},
             {"id": 7, "x": 1.0, "y": 1.0, "type": "normal"},
             {"id": 8, "x": 1.0, "y": 2.0, "type": "normal"},
-            {"id": 9, "x": 1.0, "y": 3.0, "type": "charger"},
+            {"id": 9, "x": 1.0, "y": 3.0, "type": "charger", "power_kw": 1.0, "slots": 3},
             {"id": 10, "x": 2.0, "y": 1.0, "type": "normal"},
             {"id": 11, "x": 2.0, "y": 2.0, "type": "normal"},
             {"id": 12, "x": 2.0, "y": 3.0, "type": "normal"},
-            {"id": 13, "x": 3.0, "y": 1.0, "type": "charger"},
+            {"id": 13, "x": 3.0, "y": 1.0, "type": "charger", "power_kw": 1.0, "slots": 3},
             {"id": 14, "x": 3.0, "y": 2.0, "type": "normal"},
             {"id": 15, "x": 3.0, "y": 3.0, "type": "normal"}
         ],
@@ -74,10 +74,6 @@
         "battery_kwh": 1.0,
         "initial_frac": 0.0,
         "kwh_per_mi": 1.0
-    },
-    "stations":{
-        "power_kw": 1.0,
-        "slots": 3
     },
     "money":{
         "base_fee": 1.0,

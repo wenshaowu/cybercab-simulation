@@ -217,7 +217,7 @@ def to_timeline(log: list[Event], graph, passengers: dict[int, Passenger], capac
 
         elif e.kind == EventType.charge_complete:
             cab_id = e.data["cab"]
-            x0, y0 = location_xy(graph, NodeLoc(graph.chargers()[e.data["station"]]))
+            x0, y0 = location_xy(graph, NodeLoc(e.data["station"]))
             items.append({"t": e.data["since"],
                           "type": "charge_start",
                           "cab": cab_id,

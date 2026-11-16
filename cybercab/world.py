@@ -164,15 +164,16 @@ class World:
     all_pairs: AllPairsTable
     demand: dict[int, float] | None
 
-def make_stations(graph, power_kw: float, slots: int) -> list[Station]:
+def make_stations(city: dict) -> list[Station]:
     stations = []
-    for i, charger in enumerate(graph.chargers()):
-        stations.append(Station(i, charger, power_kw, slots))
+    for n in city["nodes"]:
+        if n["type"] == "charger":
+            stations.append(Station(n["id"], n["id"], n["power_kw"], n["slots"])) # station id = its node id
     return stations
 
 def setup_world(config: Config) -> World:
     graph = build_graph(config.city, config.kwh_per_mi)
-    stations = make_stations(graph, config.power_kw, config.slots)
+    stations = make_stations(config.city)
     streets, street_rate = passenger_streets(graph)
     dest_weights = [e.length_mi for e in streets]
     charger_table = nearest_charger(graph)

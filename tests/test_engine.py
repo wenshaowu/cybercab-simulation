@@ -1,7 +1,7 @@
 # tests/test_engine.py
-from cybercab.types import Event, EventType, Edge, Passenger, PassStatus, NodeLoc, EdgeLoc, Cab, CabStatus
+from cybercab.types import Event, EventType, Edge, Passenger, PassStatus, NodeLoc, EdgeLoc, Cab, CabStatus, Station
 from cybercab.engine import Engine, drive_step, StationQueue, charge_time, update_passenger, scan_leg, split_leg
-from cybercab.world import World, make_stations, nearest_charger, all_pairs, passenger_streets
+from cybercab.world import World, nearest_charger, all_pairs, passenger_streets
 from cybercab.config import load_config
 from tests.fixtures.graph import grid2x2
 import json
@@ -121,7 +121,7 @@ def make_engine(cabs, rate=0.0):
     streets, rates = passenger_streets(graph)
     street_rate = [rate for e in streets]
     dest_weights = [e.length_mi for e in streets]
-    world = World(graph, streets, street_rate, dest_weights, make_stations(graph, 22, 1),
+    world = World(graph, streets, street_rate, dest_weights, [Station(c, c, 22, 1) for c in graph.chargers()],
                   nearest_charger(graph), all_pairs(graph), None)
     config = load_config(json.load(open("samples/request.json")))
     config.end_time_s = 3600
@@ -162,8 +162,8 @@ def test_stop_midway():
     assert engine.is_outdated(engine.pop()) == True
 
 def test_station_queue_in_engine():
-    a = Cab(0, 0.0, 1.0, CabStatus.to_charger, NodeLoc(3), 0, [], None, 0, 1.0, 0, 0)
-    b = Cab(1, 0.5, 1.0, CabStatus.to_charger, NodeLoc(3), 0, [], None, 0, 1.0, 0, 0)
+    a = Cab(0, 0.0, 1.0, CabStatus.to_charger, NodeLoc(3), 0, [], None, 3, 1.0, 0, 0)
+    b = Cab(1, 0.5, 1.0, CabStatus.to_charger, NodeLoc(3), 0, [], None, 3, 1.0, 0, 0)
     engine = make_engine([a, b])
     engine.station_arrive(a)
     engine.station_arrive(b)

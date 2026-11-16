@@ -1,6 +1,6 @@
 # tests/test_world.py
 from cybercab.types import NodeLoc
-from cybercab.world import build_graph, passenger_streets, next_arrival, point_on, make_passenger, nearest_charger, all_pairs, lookup
+from cybercab.world import build_graph, passenger_streets, next_arrival, point_on, make_passenger, nearest_charger, all_pairs, lookup, make_stations
 import random
 from tests.fixtures.graph import line3, grid2x2, trap
 
@@ -122,3 +122,12 @@ def test_all_pairs_trap_energy():
     graph, answers = trap()
     table = all_pairs(graph)
     assert lookup(table, 0, 2) == (100.0, 0.3)
+def test_make_stations_per_charger():
+    city = {"nodes": [{"id": 5, "x": 1.0, "y": 1.0, "type": "charger", "power_kw": 150.0, "slots": 4},
+                      {"id": 0, "x": 0.0, "y": 0.0, "type": "charger", "power_kw": 50.0, "slots": 2},
+                      {"id": 1, "x": 1.0, "y": 0.0, "type": "normal"}],
+            "edges": []}
+    stations = make_stations(city)
+    assert len(stations) == 2
+    assert (stations[0].id, stations[0].node, stations[0].power_kw, stations[0].slots) == (5, 5, 150.0, 4)
+    assert (stations[1].id, stations[1].node, stations[1].power_kw, stations[1].slots) == (0, 0, 50.0, 2)

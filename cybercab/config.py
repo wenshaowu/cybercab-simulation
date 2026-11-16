@@ -8,8 +8,6 @@ class Config:
     battery_kwh: float
     initial_frac: float
     kwh_per_mi: float
-    power_kw: float
-    slots: int
     base_fee: float
     included_mi: float
     rate_per_mi: float
@@ -40,8 +38,6 @@ def load_config(data: dict) -> Config:
             battery_kwh=data.get("fleet").get("battery_kwh"),
             initial_frac=data.get("fleet").get("initial_frac"),   
             kwh_per_mi=data.get("fleet").get("kwh_per_mi"),
-            power_kw=data.get("stations").get("power_kw"),
-            slots=data.get("stations").get("slots"),
             base_fee=data.get("money").get("base_fee"),
             included_mi=data.get("money").get("included_mi"),
             rate_per_mi=data.get("money").get("rate_per_mi"),

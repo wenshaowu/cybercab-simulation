@@ -116,15 +116,16 @@ def load_scenario(name: str) -> dict:
     with open(path, "r") as f:
         return json.load(f)
 
-def check_scenario(city: dict, stations: dict):
+def check_scenario(city: dict):
     graph = build_graph(city, 1.0)
     nodes = graph.nodes()
     if len(nodes) == 0:
         raise ValueError("no open nodes")
     if len(graph.chargers()) == 0:
         raise ValueError("needs at least one charger")
-    if stations["power_kw"] <= 0 or stations["slots"] < 1:
-        raise ValueError("charger power must be > 0 and slots at least 1")
+    for n in city["nodes"]:
+        if n["type"] == "charger" and (n["power_kw"] <= 0 or n["slots"] < 1):
+            raise ValueError(f"charger {n['id']}: power must be > 0 and slots at least 1")
 
     seen = {nodes[0]}
     todo = [nodes[0]]
@@ -144,20 +145,20 @@ def check_scenario(city: dict, stations: dict):
     if rate <= 0:
         raise ValueError("passenger rate is 0 on every street")
 
-def find_same_scenario(city: dict, stations: dict) -> str | None:
+def find_same_scenario(city: dict) -> str | None:
     if not SCENARIOS.exists():
         return None
     for p in SCENARIOS.glob("*.json"):
         with open(p, "r") as f:
             other = json.load(f)
-        if other.get("city") == city and other.get("stations") == stations:
+        if other.get("city") == city:
             return p.stem
     return None
 
-def save_scenario(name: str, city: dict, stations: dict):
+def save_scenario(name: str, city: dict):
     SCENARIOS.mkdir(exist_ok=True)
     with open(SCENARIOS / f"{name}.json", "w") as f:
-        json.dump({"city": city, "stations": stations}, f, indent=2)
+        json.dump({"city": city}, f, indent=2)
 
 
 ## settings
@@ -246,14 +247,13 @@ def create_scenario(body: dict) -> dict:
         raise HTTPException(409, f"scenario {name} already exists")
     try:
         city = body["city"]
-        stations = body["stations"]
-        check_scenario(city, stations)
+        check_scenario(city)
     except (KeyError, ValueError, TypeError) as e:
         raise HTTPException(400, f"bad scenario: {e}")
-    same = find_same_scenario(city, stations)
+    same = find_same_scenario(city)
     if same is not None:
         raise HTTPException(409, f"same map already saved as {same}")
-    save_scenario(name, city, stations)
+    save_scenario(name, city)
     return {"name": name}
 
 
@@ -273,7 +273,7 @@ async def submit(body: dict) -> dict:
         raise HTTPException(404, f"no scenario {scenario}")
     try:
         settings = fill_settings(body.get("settings", {}))
-        request = {"city": sc["city"], "stations": sc["stations"], **settings}
+        request = {"city": sc["city"], **settings}
         load_config(request)
         name = run_name(scenario, request)
     except (KeyError, ValueError, TypeError, AttributeError) as e:
@@ -333,21 +333,20 @@ if __name__=="__main__":
     ## scenarios
     print("=======================")
     SCENARIOS = Path("dev/scenarios")
-    city = {"nodes": [{"id": 0, "x": 0.0, "y": 0.0, "type": "charger"},
+    city = {"nodes": [{"id": 0, "x": 0.0, "y": 0.0, "type": "charger", "power_kw": 1.0, "slots": 1},
                       {"id": 1, "x": 1.0, "y": 0.0, "type": "normal"}],
             "edges": [{"from": 0, "to": 1, "distance_mi": 10.0, "speed_mph": 25.0, "arrival_rate_per_h": 0.5},
                       {"from": 1, "to": 0, "distance_mi": 10.0, "speed_mph": 25.0, "arrival_rate_per_h": 0.5}]}
-    stations = {"power_kw": 1.0, "slots": 1}
-    check_scenario(city, stations)
+    check_scenario(city)
     print("check two nodes: ok")
     no_street = {"nodes": city["nodes"], "edges": []}
     try:
-        check_scenario(no_street, stations)
+        check_scenario(no_street)
     except ValueError as e:
         print(f"check no street: {e}")
-    print(f"same before save: {find_same_scenario(city, stations)}")
-    save_scenario("two-nodes", city, stations)
-    print(f"same after save: {find_same_scenario(city, stations)}")
+    print(f"same before save: {find_same_scenario(city)}")
+    save_scenario("two-nodes", city)
+    print(f"same after save: {find_same_scenario(city)}")
     print(f"load_scenario: {load_scenario('two-nodes')}")
 
     ## settings
