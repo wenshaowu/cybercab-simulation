@@ -81,8 +81,9 @@
     },
     "money":{
         "base_fee": 1.0,
+        "included_mi": 1.0,
         "rate_per_mi": 1.0,
-        "cost_per_mi": 1.0
+        "price_per_kwh": 1.0
     },
     "params":{
         "end_time_s": 1.0,

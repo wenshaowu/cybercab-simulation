@@ -55,7 +55,8 @@ def summarize(passengers: list[Passenger], cabs: list[Cab], log: list[Event], co
             total_mi += mi
             moving[cab_id] = moving.get(cab_id, 0) + (e.t - e.data["start_t"])
         elif e.kind == EventType.dropoff:
-            revenue += config.base_fee + config.rate_per_mi * e.data["trip_mi"]
+            extra_mi = max(0.0, e.data["trip_mi"] - config.included_mi)
+            revenue += config.base_fee + config.rate_per_mi * extra_mi
         elif e.kind == EventType.charge_complete:
             cab_id = e.data["cab"]
             spent = e.t - e.data["since"]
@@ -63,7 +64,7 @@ def summarize(passengers: list[Passenger], cabs: list[Cab], log: list[Event], co
             charging[cab_id] = charging.get(cab_id, 0) + spent
         elif e.kind == EventType.cab_depleted:
             depleted_at[e.data["cab"]] = e.t
-    cost = config.cost_per_mi * total_mi
+    cost = total_mi * config.kwh_per_mi * config.price_per_kwh
     profit = revenue - cost
 
     ## stranded and idle time metrics

@@ -11,8 +11,9 @@ class Config:
     power_kw: float
     slots: int
     base_fee: float
+    included_mi: float
     rate_per_mi: float
-    cost_per_mi: float
+    price_per_kwh: float
     end_time_s: float
     patience_s: float | None
     max_standby_s: float
@@ -42,8 +43,9 @@ def load_config(data: dict) -> Config:
             power_kw=data.get("stations").get("power_kw"),
             slots=data.get("stations").get("slots"),
             base_fee=data.get("money").get("base_fee"),
+            included_mi=data.get("money").get("included_mi"),
             rate_per_mi=data.get("money").get("rate_per_mi"),
-            cost_per_mi=data.get("money").get("cost_per_mi"),
+            price_per_kwh=data.get("money").get("price_per_kwh"),
             end_time_s=data.get("params").get("end_time_s"),
             patience_s=data.get("params").get("patience_s"),
             max_standby_s=data.get("params").get("max_standby_s"),
