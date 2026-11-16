@@ -119,13 +119,15 @@
         let html = "";
         for (const n of NODES) {
           html += "node " + n.id + " (" + n.x + ", " + n.y + ") ";
-          html += "<select id='node" + n.id + "' onchange='updateStreets()'>";
+          html += "<select id='node" + n.id + "' onchange='updateNode(" + n.id + ")'>";
           html += "<option value='normal'>open</option>";
           html += "<option value='charger'>charger</option>";
           html += "<option value='none'>closed</option>";
           html += "</select> ";
+          html += "<span id='charger" + n.id + "' style='display:none'>";
           html += "charger power (kW) <input id='power" + n.id + "' type='number' value='1'> ";
-          html += "charger slots <input id='slots" + n.id + "' type='number' value='1'><br>";
+          html += "charger slots <input id='slots" + n.id + "' type='number' value='1'>";
+          html += "</span><br>";
         }
         document.getElementById("nodes").innerHTML = html;
 
@@ -139,6 +141,16 @@
           html += "passengers per hour <input id='rate" + id + "' type='number' value='1'><br>";
         }
         document.getElementById("streets").innerHTML = html;
+      }
+
+      function updateNode(id) {
+        const fields = document.getElementById("charger" + id);
+        if (value("node" + id) === "charger") {
+          fields.style.display = "inline";
+        } else {
+          fields.style.display = "none";
+        }
+        updateStreets();
       }
 
       function updateStreets() {
