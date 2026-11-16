@@ -122,13 +122,26 @@
         document.getElementById(outId).textContent = JSON.stringify(data, null, 2);
       }
 
-      const NODES = [
-        { id: 0, x: 0.0, y: 0.0 },
-        { id: 1, x: 1.0, y: 0.0 },
-        { id: 2, x: 0.0, y: 1.0 },
-        { id: 3, x: 1.0, y: 1.0 }
-      ];
-      const STREETS = [[0, 1], [2, 3], [0, 2], [1, 3]];
+      // Generalize NxN grid map
+      const GRID_N = 4;
+      const NODES = [];
+      const STREETS = [];
+
+      // node id = row * GRID_SIZE + col, x = col, y = row
+      function makeGrid() {
+        for (let row = 0; row < GRID_N; row++) {
+          for (let col = 0; col < GRID_N; col++) {
+            const id = row * GRID_N + col;
+            NODES.push({ id: id, x: col, y: row });
+            if (col < GRID_N - 1) {
+              STREETS.push([id, id + 1]);
+            }
+            if (row < GRID_N - 1) {
+              STREETS.push([id, id + GRID_N]);
+            }
+          }
+        }
+      }
 
       function makeEditor() {
         let html = "";
@@ -241,6 +254,7 @@
         document.getElementById("name").value = data.name;
       }
 
+      makeGrid();
       makeEditor();
       loadScenarios();
     </script>
