@@ -257,6 +257,11 @@ def create_scenario(body: dict) -> dict:
     return {"name": name}
 
 
+@app.get("/api/default_settings")
+def get_default_settings() -> dict:
+    with open(DEFAULT_SETTINGS, "r") as f:
+        return json.load(f)
+
 @app.post("/api/runs")
 async def submit(body: dict) -> dict:
     if "scenario" not in body:

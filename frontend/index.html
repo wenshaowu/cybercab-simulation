@@ -59,6 +59,16 @@
 
     passenger patience (sec | leave blank implies waiting forever) <input id="patience" type="number"><br>
 
+    <p>leave blank to use the default</p>
+    simulation period (sec) <input id="endTime" type="number"><br>
+    battery size (kWh) <input id="battery" type="number"><br>
+    initial battery (%) <input id="initialBattery" type="number"><br>
+    kWh per mi <input id="kwhPerMi" type="number"><br>
+    base fee ($) <input id="baseFee" type="number"><br>
+    miles included in base fee ($) <input id="includedMi" type="number"><br>
+    price per mi ($) <input id="ratePerMi" type="number"><br>
+    electricity price per kWh ($) <input id="pricePerKwh" type="number"><br>
+
     <button onclick="submitRun()">Submit</button>
     <pre id="submitOut"></pre>
 
@@ -191,6 +201,29 @@
         document.getElementById("scenario").innerHTML = html;
       }
 
+      async function showDefaults() {
+        const res = await fetch("/api/default_settings");
+        const d = await res.json();
+        setValue("endTime", d.params.end_time_s);
+        setValue("battery", d.fleet.battery_kwh);
+        setValue("initialBattery", d.fleet.initial_frac * 100);
+        setValue("kwhPerMi", d.fleet.kwh_per_mi);
+        setValue("baseFee", d.money.base_fee);
+        setValue("includedMi", d.money.included_mi);
+        setValue("ratePerMi", d.money.rate_per_mi);
+        setValue("pricePerKwh", d.money.price_per_kwh);
+      }
+
+      function setValue(id, v) {
+        document.getElementById(id).value = v;
+      }
+
+      function addIfFilled(settings, group, key, id) {
+        if (value(id) !== "") {
+          settings[group][key] = Number(value(id));
+        }
+      }
+
       async function submitRun() {
         const scenario = value("scenario");
         const settings = {
@@ -202,12 +235,24 @@
             scope: value("scope")
           },
           fleet: { size: Number(value("fleetSize")) },
+          money: {},
           params: { seed: Number(value("seed")) }
         };
         if (value("patience") === "") {
           settings.params.patience_s = null; // null = no deadline
         } else {
           settings.params.patience_s = Number(value("patience"));
+        }
+
+        addIfFilled(settings, "params", "end_time_s", "endTime");
+        addIfFilled(settings, "fleet", "battery_kwh", "battery");
+        addIfFilled(settings, "fleet", "kwh_per_mi", "kwhPerMi");
+        addIfFilled(settings, "money", "base_fee", "baseFee");
+        addIfFilled(settings, "money", "included_mi", "includedMi");
+        addIfFilled(settings, "money", "rate_per_mi", "ratePerMi");
+        addIfFilled(settings, "money", "price_per_kwh", "pricePerKwh");
+        if (value("initialBattery") !== "") {
+          settings.fleet.initial_frac = Number(value("initialBattery")) / 100;
         }
 
         const res = await fetch("/api/runs", {
@@ -223,6 +268,7 @@
       makeGrid();
       makeEditor();
       loadScenarios();
+      showDefaults();
     </script>
   </body>
 </html>
