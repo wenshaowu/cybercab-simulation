@@ -20,6 +20,7 @@ from cybercab.world import build_graph
 
 RESULTS = Path("results")
 SCENARIOS = Path("scenarios")
+DEFAULT_SETTINGS = Path("default_settings.json")
 USE_FAKE = True # use dummy page
 
 jobs = asyncio.Queue()
@@ -159,6 +160,21 @@ def save_scenario(name: str, city: dict, stations: dict):
         json.dump({"city": city, "stations": stations}, f, indent=2)
 
 
+## settings
+def fill_settings(given: dict) -> dict:
+    # start from default_settings.json and overwrite only the values the caller sent
+    with open(DEFAULT_SETTINGS, "r") as f:
+        settings = json.load(f)
+    for group in given:
+        if group not in settings:
+            raise ValueError(f"unknown settings group {group}")
+        for key in given[group]:
+            if key not in settings[group]:
+                raise ValueError(f"unknown setting {group}.{key}")
+            settings[group][key] = given[group][key]
+    return settings
+
+
 ## job queue
 def run_job(request: dict) -> dict:
     if USE_FAKE:
@@ -243,15 +259,16 @@ def create_scenario(body: dict) -> dict:
 
 @app.post("/api/runs")
 async def submit(body: dict) -> dict:
-    if "scenario" not in body or "settings" not in body:
-        raise HTTPException(400, "missing scenario or settings")
+    if "scenario" not in body:
+        raise HTTPException(400, "missing scenario")
     scenario = body["scenario"]
     try:
         sc = load_scenario(scenario)
     except FileNotFoundError:
         raise HTTPException(404, f"no scenario {scenario}")
-    request = {"city": sc["city"], "stations": sc["stations"], **body["settings"]}
     try:
+        settings = fill_settings(body.get("settings", {}))
+        request = {"city": sc["city"], "stations": sc["stations"], **settings}
         load_config(request)
         name = run_name(scenario, request)
     except (KeyError, ValueError, TypeError, AttributeError) as e:
@@ -328,19 +345,23 @@ if __name__=="__main__":
     print(f"same after save: {find_same_scenario(city, stations)}")
     print(f"load_scenario: {load_scenario('two-nodes')}")
 
+    ## settings
+    print("=======================")
+    filled = fill_settings({"fleet": {"size": 5}, "params": {"seed": 7}})
+    print(f"fill_settings: size {filled['fleet']['size']}, seed {filled['params']['seed']}, battery {filled['fleet']['battery_kwh']} (default)")
+    try:
+        fill_settings({"fleet": {"sizes": 5}})
+    except ValueError as e:
+        print(f"fill_settings typo: {e}")
+
     ## job queue
     print("=======================")
-    settings = {k: request[k] for k in ["fleet", "money", "params", "strategy"]}
     async def try_queue():
         async with lifespan(app):
-            settings2 = json.loads(json.dumps(settings))
-            settings2["params"]["seed"] = 2
-            settings3 = json.loads(json.dumps(settings))
-            settings3["params"]["seed"] = 3
-            print(f"submit seed 1: {await submit({'scenario': 'two-nodes', 'settings': settings})}")
-            print(f"submit seed 2: {await submit({'scenario': 'two-nodes', 'settings': settings2})}")
-            print(f"submit seed 3: {await submit({'scenario': 'two-nodes', 'settings': settings3})}")
-            print(f"submit seed 2 again: {await submit({'scenario': 'two-nodes', 'settings': settings2})}")
+            print(f"submit seed 1: {await submit({'scenario': 'two-nodes', 'settings': {}})}")
+            print(f"submit seed 2: {await submit({'scenario': 'two-nodes', 'settings': {'params': {'seed': 2}}})}")
+            print(f"submit seed 3: {await submit({'scenario': 'two-nodes', 'settings': {'params': {'seed': 3}}})}")
+            print(f"submit seed 2 again: {await submit({'scenario': 'two-nodes', 'settings': {'params': {'seed': 2}}})}")
             await asyncio.sleep(1)
             print(f"queue after 1 s: {get_queue()}")
             await asyncio.sleep(5)
