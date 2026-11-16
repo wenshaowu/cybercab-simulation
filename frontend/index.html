@@ -204,6 +204,16 @@
       async function showDefaults() {
         const res = await fetch("/api/default_settings");
         const d = await res.json();
+        setValue("dispatch", d.strategy.dispatch);
+        setValue("search", d.strategy.search);
+        setValue("feasibility", d.strategy.feasibility);
+        setValue("charging", d.strategy.charging);
+        setValue("scope", d.strategy.scope);
+        setValue("fleetSize", d.fleet.size);
+        setValue("seed", d.params.seed);
+        if (d.params.patience_s !== null) {
+          setValue("patience", d.params.patience_s);
+        }
         setValue("endTime", d.params.end_time_s);
         setValue("battery", d.fleet.battery_kwh);
         setValue("initialBattery", d.fleet.initial_frac * 100);
