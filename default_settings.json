@@ -1,0 +1,35 @@
+{
+    "fleet":{
+        "size": 2,
+        "battery_kwh": 1.0,
+        "initial_frac": 1.0,
+        "kwh_per_mi": 1.0
+    },
+    "money":{
+        "base_fee": 1.0,
+        "included_mi": 1.0,
+        "rate_per_mi": 1.0,
+        "price_per_kwh": 1.0
+    },
+    "params":{
+        "end_time_s": 1.0,
+        "patience_s": null,
+        "max_standby_s": 1.0,
+        "batch_window_s": 1.0,
+        "seed": 1,
+        "margin_kwh": 1.0,
+        "low_frac": 0.0,
+        "high_frac": 1.0,
+        "alpha": 1.0,
+        "tau_s": 1.0,
+        "horizon_s": 1.0,
+        "max_batch": 1
+    },
+    "strategy":{
+        "feasibility": "aware",
+        "charging": "reactive",
+        "scope": "per_cab",
+        "dispatch": "greedy",
+        "search": "ucs"
+    }
+}

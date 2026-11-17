@@ -1,0 +1,354 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>CyberCab</title>
+  </head>
+
+  <body>
+    <h1>CyberCab Simulation</h1>
+
+    <h2>Map editor</h2>
+    load scenario <select id="loadName"></select>
+    <button onclick="loadScenario()">Load</button><br>
+    <pre id="loadOut"></pre>
+
+    <div id="nodes"></div>
+    <div id="streets"></div>
+
+    scenario name <input id="scenarioName"><br>
+    <button onclick="saveScenario()">Save new scenario</button>
+    <button onclick="resetEditor()">Reset</button>
+    <pre id="saveOut"></pre>
+
+    <h2>Submit</h2>
+    scenario <select id="scenario"></select><br>
+
+    dispatch
+    <select id="dispatch">
+      <option value="greedy">greedy</option>
+      <option value="csp">CSP</option>
+    </select><br>
+
+    search
+    <select id="search">
+      <option value="ucs">uniform-cost search</option>
+      <option value="astar">A* search</option>
+      <option value="rcsp">resource-constrained search</option>
+    </select><br>
+
+    feasibility
+    <select id="feasibility">
+      <option value="aware">energy-aware</option>
+      <option value="unaware">energy-unaware</option>
+    </select><br>
+
+    charging
+    <select id="charging">
+      <option value="reactive">reactive</option>
+      <option value="proactive">proactive</option>
+    </select><br>
+
+    scope
+    <select id="scope">
+      <option value="per_cab">per cab</option>
+      <option value="fleet">fleet</option>
+    </select><br>
+
+    fleet size <input id="fleetSize" type="number" value="2"><br>
+
+    seed <input id="seed" type="number" value="1"><br>
+
+    passenger patience (sec | leave blank implies waiting forever) <input id="patience" type="number"><br>
+
+    <p>leave blank to use the default</p>
+    simulation period (sec) <input id="endTime" type="number"><br>
+    battery size (kWh) <input id="battery" type="number"><br>
+    initial battery (%) <input id="initialBattery" type="number"><br>
+    kWh per mi <input id="kwhPerMi" type="number"><br>
+    base fee ($) <input id="baseFee" type="number"><br>
+    miles included in base fee (mi) <input id="includedMi" type="number"><br>
+    price per mi ($) <input id="ratePerMi" type="number"><br>
+    electricity price per kWh ($) <input id="pricePerKwh" type="number"><br>
+
+    <button onclick="submitRun()">Submit</button>
+    <pre id="submitOut"></pre>
+
+    <h2>Queue</h2>
+    <button onclick="show('/api/queue', 'queueOut')">Queue</button>
+    <pre id="queueOut"></pre>
+
+    <h2>History</h2>
+    <button onclick="show('/api/history', 'historyOut')">History</button>
+    <pre id="historyOut"></pre>
+
+    <h2>Run</h2>
+    name <input id="name" size="60">
+    <button onclick="show('/api/runs/' + document.getElementById('name').value, 'runOut')">Get run</button>
+    <pre id="runOut"></pre>
+
+
+    <script>
+      function value(id) {
+        return document.getElementById(id).value;
+      }
+
+      async function show(url, outId) {
+        const res = await fetch(url);
+        const data = await res.json();
+        document.getElementById(outId).textContent = JSON.stringify(data, null, 2);
+      }
+
+      // Generalize NxN grid map
+      const GRID_N = 4;
+      const NODES = [];
+      const STREETS = [];
+
+      // node id = row * GRID_SIZE + col, x = col, y = row
+      function makeGrid() {
+        for (let row = 0; row < GRID_N; row++) {
+          for (let col = 0; col < GRID_N; col++) {
+            const id = row * GRID_N + col;
+            NODES.push({ id: id, x: col, y: row });
+            if (col < GRID_N - 1) {
+              STREETS.push([id, id + 1]);
+            }
+            if (row < GRID_N - 1) {
+              STREETS.push([id, id + GRID_N]);
+            }
+          }
+        }
+      }
+
+      function makeEditor() {
+        let html = "";
+        for (const n of NODES) {
+          html += "node " + n.id + " (" + n.x + ", " + n.y + ") ";
+          html += "<select id='node" + n.id + "' onchange='updateNode(" + n.id + ")'>";
+          html += "<option value='normal'>open</option>";
+          html += "<option value='charger'>charger</option>";
+          html += "<option value='none'>closed</option>";
+          html += "</select> ";
+          html += "<span id='charger" + n.id + "' style='display:none'>";
+          html += "charger power (kW) <input id='power" + n.id + "' type='number' value='1'> ";
+          html += "charger slots <input id='slots" + n.id + "' type='number' value='1'>";
+          html += "</span><br>";
+        }
+        document.getElementById("nodes").innerHTML = html;
+
+        html = "";
+        for (const s of STREETS) {
+          const id = s[0] + "_" + s[1];
+          html += "street " + s[0] + " - " + s[1] + " ";
+          html += "<input id='open" + id + "' type='checkbox' checked> open ";
+          html += "length (mi) <input id='length" + id + "' type='number' value='10'> ";
+          html += "speed limit (mph) <input id='speed" + id + "' type='number' value='25'> ";
+          html += "passengers per hour <input id='rate" + id + "' type='number' value='1'><br>";
+        }
+        document.getElementById("streets").innerHTML = html;
+      }
+
+      function resetEditor() {
+        makeEditor();
+        setValue("scenarioName", "");
+        document.getElementById("loadOut").textContent = "";
+        document.getElementById("saveOut").textContent = "";
+      }
+
+      function updateNode(id) {
+        const fields = document.getElementById("charger" + id);
+        if (value("node" + id) === "charger") {
+          fields.style.display = "inline";
+        } else {
+          fields.style.display = "none";
+        }
+        updateStreets();
+      }
+
+      function updateStreets() {
+        for (const s of STREETS) {
+          const id = s[0] + "_" + s[1];
+          const box = document.getElementById("open" + id);
+          if (value("node" + s[0]) === "none" || value("node" + s[1]) === "none") {
+            box.disabled = true;
+            box.checked = false;
+          } else {
+            box.disabled = false;
+          }
+        }
+      }
+
+      function buildCity() {
+        const nodes = [];
+        for (const n of NODES) {
+          const node = { id: n.id, x: n.x, y: n.y, type: value("node" + n.id) };
+          if (node.type === "charger") {
+            node.power_kw = Number(value("power" + n.id));
+            node.slots = Number(value("slots" + n.id));
+          }
+          nodes.push(node);
+        }
+
+        const edges = [];
+        for (const s of STREETS) {
+          const id = s[0] + "_" + s[1];
+          if (document.getElementById("open" + id).checked) {
+            const length = Number(value("length" + id));
+            const speed = Number(value("speed" + id));
+            const rate = Number(value("rate" + id)) / 2;
+            edges.push({ from: s[0], to: s[1], distance_mi: length, speed_mph: speed, arrival_rate_per_h: rate });
+            edges.push({ from: s[1], to: s[0], distance_mi: length, speed_mph: speed, arrival_rate_per_h: rate });
+          }
+        }
+        return { nodes: nodes, edges: edges };
+      }
+
+      async function saveScenario() {
+        const body = {
+          name: value("scenarioName"),
+          city: buildCity()
+        };
+        const res = await fetch("/api/scenarios", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        document.getElementById("saveOut").textContent = JSON.stringify(data, null, 2);
+        loadScenarios();
+      }
+
+      async function loadScenarios() {
+        const res = await fetch("/api/scenarios");
+        const names = await res.json();
+        let html = "";
+        for (const n of names) {
+          html += "<option>" + n + "</option>";
+        }
+        document.getElementById("scenario").innerHTML = html;
+        document.getElementById("loadName").innerHTML = html;
+      }
+
+      function findEdge(city, a, b) {
+        for (const e of city.edges) {
+          if (e.from === a && e.to === b) {
+            return e;
+          }
+        }
+        return null;
+      }
+
+      async function loadScenario() {
+        const name = value("loadName");
+        const res = await fetch("/api/scenarios/" + name);
+        const data = await res.json();
+        const city = data.city;
+        if (city.nodes.length !== NODES.length) {
+          document.getElementById("loadOut").textContent = name + " has " + city.nodes.length + " nodes, the editor has " + NODES.length;
+          return;
+        }
+
+        for (const n of city.nodes) {
+          setValue("node" + n.id, n.type);
+          if (n.type === "charger") {
+            setValue("power" + n.id, n.power_kw);
+            setValue("slots" + n.id, n.slots);
+          }
+          updateNode(n.id);
+        }
+
+        for (const s of STREETS) {
+          const id = s[0] + "_" + s[1];
+          const e = findEdge(city, s[0], s[1]);
+          if (e === null) {
+            document.getElementById("open" + id).checked = false;
+          } else {
+            document.getElementById("open" + id).checked = true;
+            setValue("length" + id, e.distance_mi);
+            setValue("speed" + id, e.speed_mph);
+            setValue("rate" + id, e.arrival_rate_per_h * 2);
+          }
+        }
+      }
+
+      async function showDefaults() {
+        const res = await fetch("/api/default_settings");
+        const d = await res.json();
+        setValue("dispatch", d.strategy.dispatch);
+        setValue("search", d.strategy.search);
+        setValue("feasibility", d.strategy.feasibility);
+        setValue("charging", d.strategy.charging);
+        setValue("scope", d.strategy.scope);
+        setValue("fleetSize", d.fleet.size);
+        setValue("seed", d.params.seed);
+        if (d.params.patience_s !== null) {
+          setValue("patience", d.params.patience_s);
+        }
+        setValue("endTime", d.params.end_time_s);
+        setValue("battery", d.fleet.battery_kwh);
+        setValue("initialBattery", d.fleet.initial_frac * 100);
+        setValue("kwhPerMi", d.fleet.kwh_per_mi);
+        setValue("baseFee", d.money.base_fee);
+        setValue("includedMi", d.money.included_mi);
+        setValue("ratePerMi", d.money.rate_per_mi);
+        setValue("pricePerKwh", d.money.price_per_kwh);
+      }
+
+      function setValue(id, v) {
+        document.getElementById(id).value = v;
+      }
+
+      function addIfFilled(settings, group, key, id) {
+        if (value(id) !== "") {
+          settings[group][key] = Number(value(id));
+        }
+      }
+
+      async function submitRun() {
+        const scenario = value("scenario");
+        const settings = {
+          strategy: {
+            dispatch: value("dispatch"),
+            search: value("search"),
+            feasibility: value("feasibility"),
+            charging: value("charging"),
+            scope: value("scope")
+          },
+          fleet: { size: Number(value("fleetSize")) },
+          money: {},
+          params: { seed: Number(value("seed")) }
+        };
+        if (value("patience") === "") {
+          settings.params.patience_s = null; // null = no deadline
+        } else {
+          settings.params.patience_s = Number(value("patience"));
+        }
+
+        addIfFilled(settings, "params", "end_time_s", "endTime");
+        addIfFilled(settings, "fleet", "battery_kwh", "battery");
+        addIfFilled(settings, "fleet", "kwh_per_mi", "kwhPerMi");
+        addIfFilled(settings, "money", "base_fee", "baseFee");
+        addIfFilled(settings, "money", "included_mi", "includedMi");
+        addIfFilled(settings, "money", "rate_per_mi", "ratePerMi");
+        addIfFilled(settings, "money", "price_per_kwh", "pricePerKwh");
+        if (value("initialBattery") !== "") {
+          settings.fleet.initial_frac = Number(value("initialBattery")) / 100;
+        }
+
+        const res = await fetch("/api/runs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ scenario: scenario, settings: settings })
+        });
+        const data = await res.json();
+        document.getElementById("submitOut").textContent = JSON.stringify(data, null, 2);
+        document.getElementById("name").value = data.name;
+      }
+
+      makeGrid();
+      makeEditor();
+      loadScenarios();
+      showDefaults();
+    </script>
+  </body>
+</html>

@@ -1,7 +1,4 @@
 # cybercab/types.py
-""" Description
-
-"""
 from dataclasses import dataclass
 from enum import Enum
 import numpy as np
@@ -18,8 +15,8 @@ class Node:
 class Edge:
     u: int
     v: int
-    length_km: float
-    speed_factor: float
+    length_mi: float
+    speed_mph: float
     travel_time_s: float
     energy_kwh: float
     rate_per_s: float
@@ -32,7 +29,7 @@ class NodeLoc:
 class EdgeLoc:
     u: int
     v: int
-    s_km: float # distance from u
+    s_mi: float # distance from u
 
 Location = NodeLoc | EdgeLoc
 
@@ -58,6 +55,7 @@ class Cab:
     station: int | None
     charge_target: float
     idle_since: float
+    leg_start: float
 
 class PassStatus(Enum):
     waiting = "waiting"
@@ -88,7 +86,7 @@ class Station:
 
 class EventType(Enum):
     passenger_arrival = "passenger_arrival"
-    cab_reached_node = "cab_reached_node"
+    cab_arrived = "cab_arrived"
     pickup = "pickup"
     dropoff = "dropoff"
     charge_complete = "charge_complete"
@@ -96,19 +94,21 @@ class EventType(Enum):
     dispatch_tick = "dispatch_tick"
     standby_timeout = "standby_timeout"
     cab_depleted = "cab_depleted"
+    cab_moved = "cab_moved" # log only, never pushed
 
 # event type definition
-#     entity = cab id or passenger id, 0 for dispatch_tick
+#     entity = cab id or passenger id, street index for a passenger_arrival from a street, 0 for dispatch_tick
 #     data keys for each kind:
-#         passenger_arrival - passenger
-#         cab_reached_node  - cab, edge (u, v), km, start_t, start_loc, end_loc, status, battery
+#         passenger_arrival - street or passenger (queued); street, passenger (logged)
+#         cab_arrived       - cab, status
 #         pickup            - cab, passenger
-#         dropoff           - cab, passenger, trip_km
-#         charge_complete   - cab, station, battery, started (cab ids that start charging now)
+#         dropoff           - cab, passenger, trip_mi
+#         charge_complete   - cab, station, battery, since (time it reached the station), started (cab ids that start charging now)
 #         request_timeout   - passenger
 #         dispatch_tick     - nothing
 #         standby_timeout   - cab
-#         cab_depleted      - cab, edge (u, v), km, start_t, start_loc, end_loc, status, passenger
+#         cab_depleted      - cab, status, passenger
+#         cab_moved         - cab, status, start_t, start_loc, end_loc, steps, mi, battery
 @dataclass
 class Event:
     t: float
@@ -120,7 +120,7 @@ EVENT_PRIORITY = [
     EventType.dropoff,
     EventType.charge_complete,
     EventType.cab_depleted,
-    EventType.cab_reached_node,
+    EventType.cab_arrived,
     EventType.pickup,
     EventType.request_timeout,
     EventType.passenger_arrival,
@@ -146,10 +146,10 @@ class Summary:
     wait_p95_s: float
     wait_max_s: float
     ride_avg_s: float
-    empty_km_alloc: float
-    empty_km_repos: float
-    empty_km_charge: float
-    occupied_km: float
+    empty_mi_alloc: float
+    empty_mi_repos: float
+    empty_mi_charge: float
+    occupied_mi: float
     charge_downtime_s: float
     standby_avg_s: float
     standby_max_s: float
