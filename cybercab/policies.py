@@ -112,3 +112,23 @@ def greedy_pick(p: Passenger, cabs: list[Cab], now: float, world, config) -> Cab
                 best_cab = c
 
     return best_cab
+
+
+def pick_station(cab: Cab, world, queue_len: dict[int, int], config) -> int:
+    best_station = world.stations[0].id
+    best_cost = float("inf")
+
+    for station in world.stations:
+        travel_time, _ = estimate(world, cab.loc, NodeLoc(station.node))
+
+        full_charge_s = config.battery_kwh / station.power_kw * 3600
+        pending_charges = max(0, queue_len.get(station.id, 0) - station.slots + 1)
+        wait_time = pending_charges * full_charge_s / station.slots
+
+        cost = travel_time + wait_time
+
+        if cost < best_cost:
+            best_cost = cost
+            best_station = station.id
+
+    return best_station

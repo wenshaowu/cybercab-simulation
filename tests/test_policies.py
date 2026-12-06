@@ -1,6 +1,6 @@
 # tests/test_policies.py
 from cybercab.types import NodeLoc, EdgeLoc, Cab, CabStatus, Station, Passenger, PassStatus
-from cybercab.policies import is_feasible, should_charge, energy_to_charger, fleet_charging, estimate, legs, greedy_pick
+from cybercab.policies import is_feasible, should_charge, energy_to_charger, fleet_charging, estimate, legs, greedy_pick, pick_station
 from cybercab.world import World, nearest_charger, all_pairs, passenger_streets
 from tests.fixtures.graph import grid2x2
 from math import isclose
@@ -93,3 +93,16 @@ def test_greedy_pick():
 
     config.feasibility = "unaware"
     assert greedy_pick(p, cabs, 0, world, config) == cab0
+
+def test_pick_station():
+    world = grid_world()
+    world.stations = [Station(1, 1, 22, 2), Station(3, 3, 22, 2)]
+    cab = make_cab(0, 0.3)
+
+    with open("samples/request.json") as f:
+        config = load_config(json.load(f))
+
+    config.battery_kwh = 1.0
+
+    assert pick_station(cab, world, {1: 0, 3: 0}, config) == 1
+    assert pick_station(cab, world, {1: 3, 3: 0}, config) == 3
