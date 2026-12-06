@@ -1,5 +1,5 @@
 # cybercab/policies.py
-from cybercab.types import Cab, CabStatus, Location, NodeLoc, EdgeLoc
+from cybercab.types import Cab, CabStatus, Location, NodeLoc, EdgeLoc, Passenger
 from cybercab.path import step_cost, make_route
 from cybercab.world import lookup
 from cybercab.search import exits, entries
@@ -81,3 +81,10 @@ def estimate(world, a: Location, b: Location) -> tuple[float, float]:
                 best_energy = energy
 
     return (best_time, best_energy)
+
+def legs(cab: Cab, p: Passenger, world) -> tuple[float, float, float, float]:
+    pickup_time, to_pickup = estimate(world, cab.loc, p.origin)
+    _, trip = estimate(world, p.origin, p.dest)
+    to_charger = energy_to_charger(world, p.dest)
+
+    return (pickup_time, to_pickup, trip, to_charger)

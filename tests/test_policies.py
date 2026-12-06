@@ -1,6 +1,6 @@
 # tests/test_policies.py
-from cybercab.types import NodeLoc, EdgeLoc, Cab, CabStatus, Station
-from cybercab.policies import is_feasible, should_charge, energy_to_charger, fleet_charging, estimate
+from cybercab.types import NodeLoc, EdgeLoc, Cab, CabStatus, Station, Passenger, PassStatus
+from cybercab.policies import is_feasible, should_charge, energy_to_charger, fleet_charging, estimate, legs
 from cybercab.world import World, nearest_charger, all_pairs, passenger_streets
 from tests.fixtures.graph import grid2x2
 from math import isclose
@@ -59,3 +59,15 @@ def test_estimate():
     time, energy = estimate(world, EdgeLoc(1, 3, 0.2), EdgeLoc(1, 3, 0.7))
     assert isclose(time, 50.0)
     assert isclose(energy, 0.05)
+
+def test_legs():
+    world = grid_world()
+    cab = make_cab(0, 1.0)
+    p = Passenger(0, 0, EdgeLoc(1, 3, 0.4), NodeLoc(2), 300, PassStatus.waiting, None, None, None)
+
+    pickup_time, to_pickup, trip, to_charger = legs(cab, p, world)
+
+    assert isclose(pickup_time, 90.0)
+    assert isclose(to_pickup, 0.14)
+    assert isclose(trip, 0.16)
+    assert isclose(to_charger, 0.1)
