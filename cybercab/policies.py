@@ -88,3 +88,27 @@ def legs(cab: Cab, p: Passenger, world) -> tuple[float, float, float, float]:
     to_charger = energy_to_charger(world, p.dest)
 
     return (pickup_time, to_pickup, trip, to_charger)
+
+def greedy_pick(p: Passenger, cabs: list[Cab], now: float, world, config) -> Cab | None:
+    best_cab = None
+    best_arrive = float("inf")
+
+    for c in cabs:
+        pickup_time, to_pickup, trip, to_charger = legs(c, p, world)
+
+        if pickup_time == float("inf") or trip == float("inf"):
+            continue
+
+        if not is_feasible(c.battery_kwh, to_pickup, trip, to_charger, config.margin_kwh, config.feasibility):
+            continue
+
+        arrive = now + pickup_time
+
+        if arrive < best_arrive:
+            best_arrive = arrive
+            best_cab = c
+        elif arrive == best_arrive and best_cab is not None:
+            if c.id < best_cab.id:
+                best_cab = c
+
+    return best_cab

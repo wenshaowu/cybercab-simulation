@@ -1,9 +1,11 @@
 # tests/test_policies.py
 from cybercab.types import NodeLoc, EdgeLoc, Cab, CabStatus, Station, Passenger, PassStatus
-from cybercab.policies import is_feasible, should_charge, energy_to_charger, fleet_charging, estimate, legs
+from cybercab.policies import is_feasible, should_charge, energy_to_charger, fleet_charging, estimate, legs, greedy_pick
 from cybercab.world import World, nearest_charger, all_pairs, passenger_streets
 from tests.fixtures.graph import grid2x2
 from math import isclose
+from cybercab.config import load_config
+import json
 
 def test_is_feasible_example():
     assert is_feasible(1.0, 0.3, 0.4, 0.2, 0.1, "aware") == True
@@ -30,7 +32,6 @@ def test_energy_to_charger_node():
 def test_energy_to_charger_street():
     world = grid_world()
     assert energy_to_charger(world, EdgeLoc(1, 3, 0.4)) == 0.06
-
 
 def make_cab(id, battery_kwh):
     return Cab(id, battery_kwh, 1.0, CabStatus.idle, NodeLoc(0), 0, [], None, None, 0, 0, 0)
@@ -71,3 +72,24 @@ def test_legs():
     assert isclose(to_pickup, 0.14)
     assert isclose(trip, 0.16)
     assert isclose(to_charger, 0.1)
+
+def test_greedy_pick():
+    world = grid_world()
+    cab0 = make_cab(0, 0.3)
+    cab1 = make_cab(1, 0.8)
+    cab1.loc = NodeLoc(3)
+    cabs = [cab0, cab1]
+
+    p = Passenger(0, 0, NodeLoc(1), NodeLoc(2), 300, PassStatus.waiting, None, None, None)
+
+    with open("samples/request.json") as f:
+        config = load_config(json.load(f))
+
+    config.margin_kwh = 0.05
+    config.feasibility = "aware"
+
+    assert greedy_pick(p, cabs, 0, world, config) == cab1
+    assert greedy_pick(p, [cab0], 0, world, config) is None
+
+    config.feasibility = "unaware"
+    assert greedy_pick(p, cabs, 0, world, config) == cab0
