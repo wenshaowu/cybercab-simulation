@@ -1,6 +1,8 @@
 # cybercab/policies.py
 from cybercab.types import Cab, CabStatus, Location, NodeLoc, EdgeLoc
-from cybercab.path import step_cost
+from cybercab.path import step_cost, make_route
+from cybercab.world import lookup
+from cybercab.search import exits, entries
 
 def candidates(cabs: list[Cab]) -> list[Cab]:
     result = []
@@ -41,3 +43,41 @@ def fleet_charging(wanting: list[Cab], free_chargers: int, hard_low: float) -> l
         if c.battery_kwh / c.capacity_kwh < hard_low:
             result.append(c)
     return result
+
+
+def estimate(world, a: Location, b: Location) -> tuple[float, float]:
+    if a == b:
+        return (0.0, 0.0)
+
+    graph = world.graph
+    best_time = float("inf")
+    best_energy = float("inf")
+
+    for u, head in exits(graph, a):
+        for v, tail in entries(graph, b):
+            middle_time, middle_energy = lookup(world.all_pairs, u, v)
+            head_route = make_route(head)
+            tail_route = make_route(tail)
+
+            time = head_route.time_s + middle_time + tail_route.time_s
+            energy = head_route.energy_kwh + middle_energy + tail_route.energy_kwh
+
+            if time < best_time:
+                best_time = time
+                best_energy = energy
+
+    if isinstance(a, EdgeLoc) and isinstance(b, EdgeLoc):
+        if a.u == b.u and a.v == b.v:
+            if b.s_mi >= a.s_mi:
+                edge = graph.edge(a.u, a.v)
+            else:
+                edge = graph.edge(a.v, a.u)
+
+            distance = abs(b.s_mi - a.s_mi)
+            time, energy = step_cost(edge, distance)
+
+            if time < best_time:
+                best_time = time
+                best_energy = energy
+
+    return (best_time, best_energy)

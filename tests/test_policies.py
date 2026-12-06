@@ -1,8 +1,9 @@
 # tests/test_policies.py
 from cybercab.types import NodeLoc, EdgeLoc, Cab, CabStatus, Station
-from cybercab.policies import is_feasible, should_charge, energy_to_charger, fleet_charging
+from cybercab.policies import is_feasible, should_charge, energy_to_charger, fleet_charging, estimate
 from cybercab.world import World, nearest_charger, all_pairs, passenger_streets
 from tests.fixtures.graph import grid2x2
+from math import isclose
 
 def test_is_feasible_example():
     assert is_feasible(1.0, 0.3, 0.4, 0.2, 0.1, "aware") == True
@@ -43,3 +44,18 @@ def test_fleet_charging_hard_low():
     wanting = [make_cab(0, 0.15), make_cab(1, 0.05), make_cab(2, 0.08)]
     chosen = fleet_charging(wanting, 0, 0.1)
     assert [c.id for c in chosen] == [1, 2]
+
+def test_estimate():
+    world = grid_world()
+
+    time, energy = estimate(world, NodeLoc(0), NodeLoc(3))
+    assert isclose(time, 150.0)
+    assert isclose(energy, 0.2)
+
+    time, energy = estimate(world, NodeLoc(0), EdgeLoc(1, 3, 0.4))
+    assert isclose(time, 90.0)
+    assert isclose(energy, 0.14)
+
+    time, energy = estimate(world, EdgeLoc(1, 3, 0.2), EdgeLoc(1, 3, 0.7))
+    assert isclose(time, 50.0)
+    assert isclose(energy, 0.05)
