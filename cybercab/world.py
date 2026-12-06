@@ -2,12 +2,10 @@
 import heapq
 import numpy as np 
 import random
-from math import exp
 from dataclasses import dataclass
 from cybercab.types import Node, Edge, Location, NodeLoc, EdgeLoc, Passenger, PassStatus, AllPairsTable, Station
 from cybercab.graph import SimpleCityGraph
 from cybercab.config import Config
-from cybercab.search import ucs_order
 
 def build_graph(city: dict, kwh_per_mi: float) -> SimpleCityGraph:
     nodes = []
@@ -155,17 +153,17 @@ def lookup(table: AllPairsTable, a: int, b: int) -> tuple[float, float]:
     j = table.node_index[b]
     return (table.time_s[i][j], table.energy_kwh[i][j])
 
-def demand_score(graph, tau_s: float) -> dict[int, float]:
-    demand = {}
+def node_arrival_rates(graph) -> dict[int, float]:
+    node_rates = {}
     for n in graph.nodes():
-        order = ucs_order(graph, n, cutoff=3 * tau_s)
-        score = 0.0
-        for m, t in order:
-            for e in graph.out_edges(m):
-                travel_time = t + e.travel_time_s / 2
-                score += e.rate_per_s * exp(-travel_time / tau_s)
-        demand[n] = score
-    return demand
+        node_rates[n] = 0.0
+
+    streets, rates = passenger_streets(graph)
+    for e, rate in zip(streets, rates):
+        node_rates[e.u] += rate / 2
+        node_rates[e.v] += rate / 2
+
+    return node_rates
 
 @dataclass
 class World:
@@ -176,7 +174,7 @@ class World:
     stations: list[Station]
     nearest_charger: dict[int, tuple[float, int | None]]
     all_pairs: AllPairsTable
-    demand: dict[int, float] | None
+    node_rates: dict[int, float]
 
 def make_stations(city: dict) -> list[Station]:
     stations = []
@@ -192,5 +190,5 @@ def setup_world(config: Config) -> World:
     dest_weights = [e.length_mi for e in streets]
     charger_table = nearest_charger(graph)
     pairs_table = all_pairs(graph)
-    demand = demand_score(graph, config.tau_s)
-    return World(graph, streets, street_rate, dest_weights, stations, charger_table, pairs_table, demand)
+    node_rates = node_arrival_rates(graph)
+    return World(graph, streets, street_rate, dest_weights, stations, charger_table, pairs_table, node_rates)

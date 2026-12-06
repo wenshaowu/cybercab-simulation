@@ -63,6 +63,8 @@
 
     <p>leave blank to use the default</p>
     simulation period (sec) <input id="endTime" type="number"><br>
+    demand forecast period (sec) <input id="forecast" type="number"><br>
+    reposition search horizon (sec) <input id="horizon" type="number"><br>
     battery size (kWh) <input id="battery" type="number"><br>
     initial battery (%) <input id="initialBattery" type="number"><br>
     kWh per mi <input id="kwhPerMi" type="number"><br>
@@ -285,6 +287,8 @@
           setValue("patience", d.params.patience_s);
         }
         setValue("endTime", d.params.end_time_s);
+        setValue("forecast", d.params.forecast_s);
+        setValue("horizon", d.params.horizon_s);
         setValue("battery", d.fleet.battery_kwh);
         setValue("initialBattery", d.fleet.initial_frac * 100);
         setValue("kwhPerMi", d.fleet.kwh_per_mi);
@@ -325,6 +329,8 @@
         }
 
         addIfFilled(settings, "params", "end_time_s", "endTime");
+        addIfFilled(settings, "params", "forecast_s", "forecast");
+        addIfFilled(settings, "params", "horizon_s", "horizon");
         addIfFilled(settings, "fleet", "battery_kwh", "battery");
         addIfFilled(settings, "fleet", "kwh_per_mi", "kwhPerMi");
         addIfFilled(settings, "money", "base_fee", "baseFee");

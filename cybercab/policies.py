@@ -2,7 +2,7 @@
 from cybercab.types import Cab, CabStatus, Location, NodeLoc, EdgeLoc, Passenger
 from cybercab.path import step_cost, make_route
 from cybercab.world import lookup
-from cybercab.search import exits, entries
+from cybercab.search import exits, entries, ucs_order
 
 def candidates(cabs: list[Cab]) -> list[Cab]:
     result = []
@@ -132,3 +132,54 @@ def pick_station(cab: Cab, world, queue_len: dict[int, int], config) -> int:
             best_station = station.id
 
     return best_station
+
+def reposition_target(cab: Cab, world, idle_count: dict[int, int], config) -> int | None:
+    graph = world.graph
+
+    if isinstance(cab.loc, NodeLoc):
+        start = cab.loc.node
+    else:
+        length = graph.edge(cab.loc.u, cab.loc.v).length_mi
+        if cab.loc.s_mi <= length / 2:
+            start = cab.loc.u
+        else:
+            start = cab.loc.v
+
+    expected = world.node_rates[start] * config.forecast_s
+    best_node = None
+    best_time = float("inf")
+
+    if config.scope == "fleet":
+        # idle_count includes this cab in its current region
+        if idle_count.get(start, 0) - 1 < expected:
+            return None
+        best_score = 0.0
+    else:
+        best_score = expected
+
+    for u, head in exits(graph, cab.loc):
+        head_time = make_route(head).time_s
+        cutoff = config.horizon_s - head_time
+        if cutoff < 0:
+            continue
+
+        order = ucs_order(graph, u, cutoff=cutoff)
+        for n, t in order:
+            if n == start:
+                continue
+
+            travel_time = head_time + t
+            score = world.node_rates[n] * config.forecast_s
+            if config.scope == "fleet":
+                score -= idle_count.get(n, 0)
+
+            if score > best_score:
+                best_score = score
+                best_node = n
+                best_time = travel_time
+            elif score == best_score and best_node is not None:
+                if travel_time < best_time or (travel_time == best_time and n < best_node):
+                    best_node = n
+                    best_time = travel_time
+
+    return best_node

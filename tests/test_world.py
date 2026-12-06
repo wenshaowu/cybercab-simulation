@@ -1,6 +1,6 @@
 # tests/test_world.py
 from cybercab.types import NodeLoc
-from cybercab.world import build_graph, passenger_streets, next_arrival, point_on, make_passenger, nearest_charger, all_pairs, lookup, make_stations, demand_score
+from cybercab.world import build_graph, passenger_streets, next_arrival, point_on, make_passenger, nearest_charger, all_pairs, lookup, make_stations, node_arrival_rates
 import random
 from tests.fixtures.graph import line3, grid2x2, trap
 
@@ -133,14 +133,15 @@ def test_make_stations_per_charger():
     assert (stations[0].id, stations[0].node, stations[0].power_kw, stations[0].slots) == (5, 5, 150.0, 4)
     assert (stations[1].id, stations[1].node, stations[1].power_kw, stations[1].slots) == (0, 0, 50.0, 2)
 
-def test_demand_score():
+def test_node_arrival_rates():
     graph = small_city(0)
-    demand = demand_score(graph, 100.0)
-    assert demand == {0: 0.0, 1: 0.0, 2: 0.0}
+    node_rates = node_arrival_rates(graph)
+    assert node_rates == {0: 0.0, 1: 0.0, 2: 0.0}
 
     graph.edge(1, 2).rate_per_s = 0.01
-    graph.edge(2, 1).rate_per_s = 0.01
+    graph.edge(2, 1).rate_per_s = 0.03
 
-    demand = demand_score(graph, 100.0)
-    assert demand[1] > demand[0]
-    assert demand[2] > demand[0]
+    node_rates = node_arrival_rates(graph)
+    assert node_rates == {0: 0.0, 1: 0.02, 2: 0.02}
+    _, rates = passenger_streets(graph)
+    assert sum(node_rates.values()) == sum(rates)

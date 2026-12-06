@@ -1,7 +1,7 @@
 # tests/test_policies.py
 from cybercab.types import NodeLoc, EdgeLoc, Cab, CabStatus, Station, Passenger, PassStatus
-from cybercab.policies import is_feasible, should_charge, energy_to_charger, fleet_charging, estimate, legs, greedy_pick, pick_station
-from cybercab.world import World, nearest_charger, all_pairs, passenger_streets
+from cybercab.policies import is_feasible, should_charge, energy_to_charger, fleet_charging, estimate, legs, greedy_pick, pick_station, reposition_target
+from cybercab.world import World, nearest_charger, all_pairs, passenger_streets, node_arrival_rates
 from tests.fixtures.graph import grid2x2
 from math import isclose
 from cybercab.config import load_config
@@ -23,7 +23,7 @@ def grid_world():
     graph, answers = grid2x2()
     streets, rates = passenger_streets(graph)
     dest_weights = [e.length_mi for e in streets]
-    return World(graph, streets, rates, dest_weights, [Station(c, c, 22, 2) for c in graph.chargers()], nearest_charger(graph), all_pairs(graph), None)
+    return World(graph, streets, rates, dest_weights, [Station(c, c, 22, 2) for c in graph.chargers()], nearest_charger(graph), all_pairs(graph), node_arrival_rates(graph))
 
 def test_energy_to_charger_node():
     world = grid_world()
@@ -106,3 +106,21 @@ def test_pick_station():
 
     assert pick_station(cab, world, {1: 0, 3: 0}, config) == 1
     assert pick_station(cab, world, {1: 3, 3: 0}, config) == 3
+
+def test_reposition_target():
+    world = grid_world()
+    cab = make_cab(0, 1.0)
+
+    with open("samples/request.json") as f:
+        config = load_config(json.load(f))
+
+    config.forecast_s = 100.0
+    config.horizon_s = 200.0
+
+    world.node_rates = {0: 0.01, 1: 0.03, 2: 0.03, 3: 0.05}
+
+    config.scope = "per_cab"
+    assert reposition_target(cab, world, {}, config) == 3
+
+    config.scope = "fleet"
+    assert reposition_target(cab, world, {0: 2, 1: 2, 3: 5}, config) == 2
