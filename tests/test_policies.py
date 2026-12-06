@@ -1,6 +1,7 @@
 # tests/test_policies.py
-from cybercab.types import NodeLoc, EdgeLoc, Cab, CabStatus, Station, Passenger, PassStatus
-from cybercab.policies import is_feasible, should_charge, energy_to_charger, fleet_charging, estimate, legs, greedy_pick, pick_station, reposition_target
+from cybercab.types import NodeLoc, EdgeLoc, Cab, CabStatus, Station, Passenger, PassStatus, Event, EventType
+from cybercab.policies import is_feasible, should_charge, energy_to_charger, fleet_charging, estimate, legs, greedy_pick, pick_station, reposition_target, decide
+from cybercab.decisions import Assign, Charge, Reposition
 from cybercab.world import World, nearest_charger, all_pairs, passenger_streets, node_arrival_rates
 from tests.fixtures.graph import grid2x2
 from math import isclose
@@ -124,3 +125,39 @@ def test_reposition_target():
 
     config.scope = "fleet"
     assert reposition_target(cab, world, {0: 2, 1: 2, 3: 5}, config) == 2
+
+
+def test_decide():
+    world = grid_world()
+
+    cab0 = make_cab(0, 0.15)
+    cab0.loc = NodeLoc(3)
+
+    cab1 = make_cab(1, 1.0)
+    cab1.loc = NodeLoc(1)
+    cab1.status = CabStatus.repositioning
+    cab1.route = [(world.graph.edge(1, 3), 1.0)]
+
+    cab2 = make_cab(2, 1.0)
+
+    cabs = [cab0, cab1, cab2]
+    p = Passenger(0, 0, NodeLoc(1), NodeLoc(2), 300, PassStatus.waiting, None, None, None)
+
+    with open("samples/request.json") as f:
+        config = load_config(json.load(f))
+
+    config.dispatch = "greedy"
+    config.feasibility = "aware"
+    config.charging = "reactive"
+    config.scope = "fleet"
+    config.low_frac = 0.2
+    config.margin_kwh = 0.05
+    config.forecast_s = 100.0
+    config.horizon_s = 200.0
+
+    world.node_rates = {0: 0.0, 1: 0.0, 2: 0.005, 3: 0.01}
+
+    trigger = Event(10, EventType.standby_timeout, 2, {"cab": 2})
+    actions = decide(trigger, 10, cabs, [p], world, config, {3: 0})
+
+    assert actions == [Charge(0, 3, 1.0), Assign(1, 0), Reposition(2, 3)]

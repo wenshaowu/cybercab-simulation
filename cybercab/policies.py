@@ -1,8 +1,9 @@
 # cybercab/policies.py
-from cybercab.types import Cab, CabStatus, Location, NodeLoc, EdgeLoc, Passenger
+from cybercab.types import Cab, CabStatus, Location, NodeLoc, EdgeLoc, Passenger, Event, EventType
 from cybercab.path import step_cost, make_route
 from cybercab.world import lookup
 from cybercab.search import exits, entries, ucs_order
+from cybercab.decisions import Action, Assign, Charge, Reposition
 
 def candidates(cabs: list[Cab]) -> list[Cab]:
     result = []
@@ -183,3 +184,104 @@ def reposition_target(cab: Cab, world, idle_count: dict[int, int], config) -> in
                     best_time = travel_time
 
     return best_node
+
+
+def decide(trigger: Event, now: float, cabs: list[Cab], waiting: list[Passenger], world, config, queue_len: dict[int, int]) -> list[Action]:
+    actions = []
+    free = candidates(cabs)
+
+    # no available cabs
+    if not free:
+        return actions
+
+    # charging action
+    idle = []
+
+    # only idle cab is considered for charging
+    for c in free:
+        if c.status == CabStatus.idle:
+            idle.append(c)
+
+    demand_low = len(waiting) < len(idle) / 2
+    wanting = []
+    charge_targets = {}
+
+    # determine which cab to charge and charge to what level
+    for c in idle:
+        battery_frac = c.battery_kwh / c.capacity_kwh
+        charge, target = should_charge(battery_frac, config.charging, config.low_frac, config.high_frac, demand_low)
+
+        if charge:
+            wanting.append(c)
+            charge_targets[c.id] = target
+
+    # fleet charging strategy
+    # limit the number of cab by available charging slots
+    if config.scope == "fleet":
+        free_chargers = 0
+        for station in world.stations:
+            free_chargers += max(0, station.slots - queue_len.get(station.id, 0))
+
+        wanting = fleet_charging(wanting, free_chargers, config.low_frac / 2)
+
+    pending_queue = queue_len.copy()
+
+    # pick charge station and estimate queue size for cab
+    for c in wanting:
+        station = pick_station(c, world, pending_queue, config)
+        actions.append(Charge(c.id, station, charge_targets[c.id]))
+        pending_queue[station] = pending_queue.get(station, 0) + 1
+        free.remove(c)
+
+
+    # dispatch action
+    if config.dispatch == "greedy":
+
+        # assign passengers in queue
+        for p in waiting:
+            cab = greedy_pick(p, free, now, world, config)
+
+            # remove the already assigned cab to avoid conflict
+            if cab is not None:
+                actions.append(Assign(cab.id, p.id))
+                free.remove(cab)
+
+
+    # repositioning action
+    # calculate reposition after dropoff passenger or assign standby timeout
+    if trigger.kind == EventType.dropoff or trigger.kind == EventType.standby_timeout:
+        idle_count = {}
+
+        # fleet-based strategy balancing
+        if config.scope == "fleet":
+            for c in free:
+
+                # num of cabs at target nodes
+                if c.status == CabStatus.repositioning and c.route:
+                    node = c.route[-1][0].v
+
+                # num of idle cabs at current nodes
+                elif isinstance(c.loc, NodeLoc):
+                    node = c.loc.node
+
+                # num of cabs on streets at current endpoint
+                else:
+                    length = world.graph.edge(c.loc.u, c.loc.v).length_mi
+                    if c.loc.s_mi <= length / 2:
+                        node = c.loc.u
+                    else:
+                        node = c.loc.v
+
+                idle_count[node] = idle_count.get(node, 0) + 1
+
+        # only pick idle cab
+        for c in free:
+            if c.id == trigger.entity and c.status == CabStatus.idle:
+                target = reposition_target(c, world, idle_count, config)
+
+                if target is not None:
+                    actions.append(Reposition(c.id, target))
+
+                break
+
+    return actions
