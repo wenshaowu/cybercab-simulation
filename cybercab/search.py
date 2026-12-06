@@ -74,7 +74,7 @@ def ucs(graph, start: int, goal: int, cost: str) -> Path | None:
                 heappush(frontier, (c + w, e.v))
         return None
 
-def usc_order(graph, start: int, cutoff: float) -> list[tuple[int, float]]:
+def ucs_order(graph, start: int, cutoff: float) -> list[tuple[int, float]]:
     frontier = [(0, start)]
     best = {start: 0}
     order = []
