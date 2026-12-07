@@ -115,7 +115,7 @@ class Engine:
         self.finish_leg(cab)
         cab.battery_kwh = 0
         cab.status = CabStatus.depleted
-        log_event = Event(self.now, EventType.cab_depleted, cab.id, {"cab": cab.id, "status": before, "passenger": cab.passenger})
+        log_event = Event(self.now, EventType.cab_depleted, cab.id, {"cab": cab.id, "status": before, "passenger": cab.passenger, "loc": cab.loc})
         self.log.append(log_event)
         if cab.passenger is not None:
             p = self.passengers[cab.passenger]
@@ -335,6 +335,7 @@ class Engine:
 
             # finish current leg
             self.finish_leg(cab)
+            event.data["loc"] = cab.loc
             self.log.append(event)
 
             # cab arrive at passenger pickup location
