@@ -6,6 +6,16 @@ from cybercab.path import step_cost, step_end, location_xy
 from cybercab.engine import start_offset
 
 def summarize(passengers: list[Passenger], cabs: list[Cab], log: list[Event], config: Config) -> Summary:
+
+    # only get passengers within simulation time
+    active_passengers = []
+
+    for p in passengers:
+        if p.t_request <= config.end_time_s:
+            active_passengers.append(p)
+
+    passengers = active_passengers
+
     ## passenger metrics
     requests = len(passengers)
     served = sum(1 for p in passengers if p.status == PassStatus.completed)
@@ -64,6 +74,14 @@ def summarize(passengers: list[Passenger], cabs: list[Cab], log: list[Event], co
             charging[cab_id] = charging.get(cab_id, 0) + spent
         elif e.kind == EventType.cab_depleted:
             depleted_at[e.data["cab"]] = e.t
+
+    # add unfinished charging status
+    for cab in cabs:
+        if cab.status == CabStatus.charging:
+            spent = config.end_time_s - cab.available_at
+            charge_downtime_s += spent
+            charging[cab.id] = charging.get(cab.id, 0) + spent
+
     cost = total_mi * config.kwh_per_mi * config.price_per_kwh
     profit = revenue - cost
 
