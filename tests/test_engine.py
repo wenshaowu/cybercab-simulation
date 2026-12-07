@@ -274,3 +274,24 @@ def test_apply(monkeypatch):
     assert cab.status == CabStatus.repositioning
     assert cab.available_at == 50
     assert engine.pop().kind == EventType.cab_arrived
+
+def test_decide_and_apply():
+    cab = moving_cab()
+    engine = make_engine([cab])
+    engine.now = 65
+
+    engine.config.dispatch = "greedy"
+    engine.config.feasibility = "unaware"
+
+    p = Passenger(0, 65, NodeLoc(1), NodeLoc(3), 365, PassStatus.waiting, None, None, None)
+    engine.passengers[p.id] = p
+
+    # save action without using
+    actions = []
+    engine.apply = actions.extend
+
+    trigger = Event(65, EventType.passenger_arrival, p.id, {"passenger": p.id})
+    engine.decide_and_apply(trigger)
+
+    assert cab.loc == EdgeLoc(0, 1, 0.5)
+    assert actions == [Assign(0, 0)]

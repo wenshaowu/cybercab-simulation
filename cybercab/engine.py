@@ -187,6 +187,33 @@ class Engine:
         return p
 
 
+    def decide_and_apply(self, trigger: Event):
+        cabs = list(self.cabs.values())
+
+        # update current position and battery of reposition cab
+        for c in cabs:
+            if c.status == CabStatus.repositioning:
+                self.settle(c)
+
+        # get passenger waiting at current time
+        waiting = []
+        for p in self.passengers.values():
+            if p.status == PassStatus.waiting and p.t_request <= self.now:
+                waiting.append(p)
+
+        # sort passenger by the requested time
+        waiting.sort(key=lambda p: p.t_request)
+
+        # get currentqueue size of each charge station
+        queue_len = {}
+        for station_id, queue in self.queues.items():
+            queue_len[station_id] = queue.size()
+
+        # make fianl decision and apply action
+        actions = decide(trigger, self.now, cabs, waiting, self.world, self.config, queue_len)
+        self.apply(actions)
+
+
     def apply(self, actions: list[Action]):
         if not actions:
             return
