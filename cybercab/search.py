@@ -72,7 +72,8 @@ def ucs(graph, start: int, goal: int, cost: str) -> Path | None:
                 best[e.v] = c + w
                 parent[e.v] = e
                 heappush(frontier, (c + w, e.v))
-        return None
+
+    return None
 
 def ucs_order(graph, start: int, cutoff: float) -> list[tuple[int, float]]:
     frontier = [(0, start)]
@@ -194,7 +195,7 @@ def route_between(graph, start: Location, goal: Location, search, budget_kwh: fl
 
     # try every entry and exit combination
     for a, head in exits(graph, start):
-        for b, tail in entries(graph, start):
+        for b, tail in entries(graph, goal):
             mid = []
             if a != b:
                 remaining = budget_kwh
@@ -214,13 +215,13 @@ def route_between(graph, start: Location, goal: Location, search, budget_kwh: fl
         if {u, v} == {goal.u, goal.v}:
             goal_s = goal.s_mi
 
-        if goal.u != u:
-            goal_s = graph.edge(u, v).length_mi - goal.s_mi
-        if goal_s >= start.s_mi:
-            road = graph.edge(u, v)
-        else: 
-            road = graph.edge(v, u)
-        candidates.append(make_route([(road, abs(goal_s - start.s_mi))]))
+            if goal.u != u:
+                goal_s = graph.edge(u, v).length_mi - goal.s_mi
+            if goal_s >= start.s_mi:
+                road = graph.edge(u, v)
+            else: 
+                road = graph.edge(v, u)
+            candidates.append(make_route([(road, abs(goal_s - start.s_mi))]))
 
     if budget_kwh != None:
         new_candidates = []
@@ -230,9 +231,11 @@ def route_between(graph, start: Location, goal: Location, search, budget_kwh: fl
                 new_candidates.append(candidate)
         candidates = new_candidates
 
-        # find candidate with smallest time with energy <= budget 
-        fastest = None
-        for candidate in candidates:
-            if candidate.time_s < fastest.time_s:
-                fastest = candidate
+    # find candidate with smallest time
+    fastest = None
+    for candidate in candidates:
+        if fastest is None:
+            fastest = candidate
+        elif candidate.time_s < fastest.time_s:
+            fastest = candidate
     return fastest
