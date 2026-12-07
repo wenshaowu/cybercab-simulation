@@ -295,3 +295,28 @@ def test_decide_and_apply():
 
     assert cab.loc == EdgeLoc(0, 1, 0.5)
     assert actions == [Assign(0, 0)]
+
+
+def test_on_pickup(monkeypatch):
+    cab = Cab(0, 1.0, 1.0, CabStatus.to_pickup, NodeLoc(1), 0, [], 0, None, 0, 0, 0)
+    engine = make_engine([cab])
+    engine.config.search = "ucs"
+
+    p = Passenger(0, 0, NodeLoc(1), NodeLoc(3), 300, PassStatus.assigned, 0, None, None)
+    engine.passengers[p.id] = p
+
+    edge = engine.world.graph.edge(1, 3)
+    route = make_route([(edge, 1.0)])
+
+    # use known route for test
+    monkeypatch.setattr(search, "make_search", lambda config: None, raising=False)
+    monkeypatch.setattr(search, "route_between", lambda *args: route, raising=False)
+
+    event = Event(0, EventType.cab_arrived, 0, {"cab": 0, "status": CabStatus.to_pickup})
+    engine.on_pickup(cab, event)
+
+    assert cab.status == CabStatus.occupied
+    assert p.status == PassStatus.riding
+    assert p.t_pickup == 0
+    assert cab.available_at == 100
+    assert engine.log[0].kind == EventType.pickup

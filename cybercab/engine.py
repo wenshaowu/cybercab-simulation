@@ -125,6 +125,40 @@ class Engine:
                 update_passenger(p, "unassign", self.now)
             cab.passenger = None
 
+    def on_pickup(self, cab: Cab, trigger: Event):
+        p = self.passengers[cab.passenger]
+
+        # passenger already cancelled
+        if p.status == PassStatus.cancelled:
+            cab.passenger = None
+            self.set_idle(cab)
+            self.decide_and_apply(trigger)
+            return
+
+        # set energy budget for rcsp
+        budget = None
+        if self.config.search == "rcsp":
+            budget = cab.battery_kwh
+
+        # calculate route to passenger destination
+        graph = self.world.graph
+        search_func = search.make_search(self.config)
+        route = search.route_between(graph, cab.loc, p.dest, search_func, budget)
+
+        if route is None:
+            update_passenger(p, "unassign", self.now)
+            cab.passenger = None
+            self.set_idle(cab)
+            return
+
+        # update passenger status and log pickup event
+        update_passenger(p, "pickup", self.now)
+        log_event = Event(self.now, EventType.pickup, cab.id, {"cab": cab.id, "passenger": p.id})
+        self.log.append(log_event)
+
+        # start occupied leg
+        self.start_leg(cab, route.steps, CabStatus.occupied)
+
     def on_dropoff(self, cab: Cab, trip_mi: float):
         p = self.passengers[cab.passenger]
         update_passenger(p, "dropoff", self.now)
