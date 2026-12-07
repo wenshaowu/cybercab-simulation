@@ -353,3 +353,13 @@ def test_handle():
 
     assert engine.log[0].kind == EventType.passenger_arrival
     assert engine.pop().kind == EventType.request_timeout
+
+
+def test_run():
+    engine = make_engine([])
+    engine.config.end_time_s = 100
+
+    log = engine.run([])
+
+    assert log == []
+    assert engine.now == 100

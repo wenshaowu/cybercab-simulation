@@ -405,6 +405,39 @@ class Engine:
             self.on_depleted(cab)
 
 
+    def run(self, passengers: list[Passenger] | None = None) -> list[Event]:
+
+        # initialize event queue
+        self.initialize_queue(passengers)
+
+        # initialize cab standby timeout
+        for cab in self.cabs.values():
+            if cab.status == CabStatus.idle:
+                self.set_idle(cab)
+
+        # event loop core
+        while True:
+            event = self.pop()
+
+            if event is None:
+                break
+
+            if event.t > self.config.end_time_s:
+                break
+
+            self.now = event.t
+            self.handle(event)
+
+        # update moving cab status
+        self.now = self.config.end_time_s
+
+        for cab in self.cabs.values():
+            if cab.route:
+                self.settle(cab)
+
+        return self.log
+
+
 ## end of class Engine
 
 class StationQueue:
