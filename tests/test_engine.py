@@ -320,3 +320,22 @@ def test_on_pickup(monkeypatch):
     assert p.t_pickup == 0
     assert cab.available_at == 100
     assert engine.log[0].kind == EventType.pickup
+
+
+def test_on_dropoff():
+    cab = Cab(0, 0.9, 1.0, CabStatus.occupied, NodeLoc(3), 100, [], 0, None, 0, 0, 0)
+    engine = make_engine([cab])
+    engine.now = 100
+
+    p = Passenger(0, 0, NodeLoc(1), NodeLoc(3), 300, PassStatus.riding, 0, 0, None)
+    engine.passengers[p.id] = p
+
+    event = engine.on_dropoff(cab, 1.0)
+
+    assert cab.status == CabStatus.idle
+    assert cab.passenger == None
+    assert p.status == PassStatus.completed
+    assert p.t_dropoff == 100
+    assert event.kind == EventType.dropoff
+    assert event.data["trip_mi"] == 1.0
+    assert engine.log[0] == event

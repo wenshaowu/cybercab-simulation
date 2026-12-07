@@ -159,13 +159,14 @@ class Engine:
         # start occupied leg
         self.start_leg(cab, route.steps, CabStatus.occupied)
 
-    def on_dropoff(self, cab: Cab, trip_mi: float):
+    def on_dropoff(self, cab: Cab, trip_mi: float) -> Event:
         p = self.passengers[cab.passenger]
         update_passenger(p, "dropoff", self.now)
         log_event = Event(self.now, EventType.dropoff, cab.id, {"cab": cab.id, "passenger": p.id, "trip_mi": trip_mi})
         self.log.append(log_event)
         cab.passenger = None
         self.set_idle(cab)
+        return log_event
 
     def on_timeout(self, p: Passenger):
         p = self.passengers[p.id]
