@@ -1,8 +1,11 @@
 # tests/test_engine.py
 from cybercab.types import Event, EventType, Edge, Passenger, PassStatus, NodeLoc, EdgeLoc, Cab, CabStatus, Station
 from cybercab.engine import Engine, drive_step, StationQueue, charge_time, update_passenger, scan_leg, split_leg
-from cybercab.world import World, nearest_charger, all_pairs, passenger_streets
+from cybercab.world import World, nearest_charger, all_pairs, passenger_streets, node_arrival_rates
 from cybercab.config import load_config
+from cybercab.decisions import Assign, Reposition
+from cybercab.path import make_route
+from cybercab import search
 from tests.fixtures.graph import grid2x2
 import json
 
@@ -122,7 +125,7 @@ def make_engine(cabs, rate=0.0):
     street_rate = [rate for e in streets]
     dest_weights = [e.length_mi for e in streets]
     world = World(graph, streets, street_rate, dest_weights, [Station(c, c, 22, 1) for c in graph.chargers()],
-                  nearest_charger(graph), all_pairs(graph), None)
+                  nearest_charger(graph), all_pairs(graph), node_arrival_rates(graph))
     config = load_config(json.load(open("samples/request.json")))
     config.end_time_s = 3600
     return Engine(world, cabs, config)
@@ -252,3 +255,22 @@ def test_add_passenger():
     timeout = engine.pop()
     assert timeout.kind == EventType.request_timeout
     assert timeout.t == 310
+
+
+def test_apply(monkeypatch):
+    cab = Cab(0, 1.0, 1.0, CabStatus.idle, NodeLoc(0), 0, [], None, None, 0, 0, 0)
+    engine = make_engine([cab])
+    engine.config.search = "ucs"
+
+    edge = engine.world.graph.edge(0, 1)
+    route = make_route([(edge, 1.0)])
+
+    # use known route for test
+    monkeypatch.setattr(search, "make_search", lambda config: None, raising=False)
+    monkeypatch.setattr(search, "route_between", lambda *args: route, raising=False)
+
+    engine.apply([Reposition(0, 1)])
+
+    assert cab.status == CabStatus.repositioning
+    assert cab.available_at == 50
+    assert engine.pop().kind == EventType.cab_arrived

@@ -4,6 +4,9 @@ import random
 from cybercab.types import Event, EVENT_PRIORITY, Edge, EventType, Passenger, PassStatus, Location, NodeLoc, Cab, CabStatus
 from cybercab.path import step_cost, step_end
 from cybercab.world import next_arrival, make_passenger
+from cybercab.policies import decide
+from cybercab.decisions import Action, Assign, Charge, Reposition
+from cybercab import search
 
 class Engine:
     def __init__(self, world, cabs, config):
@@ -49,6 +52,7 @@ class Engine:
         cab.route = left
         cab.leg_start = self.now
     
+
     def start_leg(self, cab: Cab, steps, status: CabStatus):
         cab.route = steps
         cab.leg_start = self.now
@@ -181,6 +185,67 @@ class Engine:
         if p.deadline != float("inf"):
             self.push(Event(p.deadline, EventType.request_timeout, p.id, {"passenger": p.id}))
         return p
+
+
+    def apply(self, actions: list[Action]):
+        if not actions:
+            return
+
+        graph = self.world.graph
+        search_func = search.make_search(self.config)
+
+        # apply each action
+        for action in actions:
+            cab = self.cabs[action.cab]
+
+            # set energy budget for rcsp
+            budget = None
+            if self.config.search == "rcsp":
+                budget = cab.battery_kwh
+
+
+            # assign action
+            if isinstance(action, Assign):
+                p = self.passengers[action.passenger]
+
+                route = search.route_between(graph, cab.loc, p.origin, search_func, budget)
+
+                if route is None:
+                    continue
+
+                # update passenger and start pickup leg
+                cab.passenger = p.id
+                update_passenger(p, "assign", self.now, cab.id)
+                self.start_leg(cab, route.steps, CabStatus.to_pickup)
+
+
+            # charge action
+            elif isinstance(action, Charge):
+                station = self.stations[action.station]
+                target = NodeLoc(station.node)
+
+                route = search.route_between(graph, cab.loc, target, search_func, budget)
+
+                if route is None:
+                    continue
+
+                # set charge station and target battery level
+                cab.station = station.id
+                cab.charge_target = action.target_frac
+                self.start_leg(cab, route.steps, CabStatus.to_charger)
+
+
+            # reposition action
+            elif isinstance(action, Reposition):
+                target = NodeLoc(action.node)
+
+                route = search.route_between(graph, cab.loc, target, search_func, budget)
+
+                if route is None:
+                    continue
+
+                self.start_leg(cab, route.steps, CabStatus.repositioning)
+
 
 ## end of class Engine
 
