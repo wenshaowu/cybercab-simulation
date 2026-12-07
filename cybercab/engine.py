@@ -309,6 +309,102 @@ class Engine:
                 self.start_leg(cab, route.steps, CabStatus.repositioning)
 
 
+    def handle(self, event: Event):
+
+        # passenger arrival event
+        if event.kind == EventType.passenger_arrival:
+            self.on_arrival(event)
+            self.decide_and_apply(event)
+
+
+        # cab arrived event
+        elif event.kind == EventType.cab_arrived:
+            cab = self.cabs[event.entity]
+
+            # if outdated, not proceed
+            if self.is_outdated(event):
+                return
+
+            if event.data["status"] != cab.status:
+                return
+
+            # calculate trip distance
+            trip_mi = 0.0
+            for edge, mi in cab.route:
+                trip_mi += mi
+
+            # finish current leg
+            self.finish_leg(cab)
+            self.log.append(event)
+
+            # cab arrive at passenger pickup location
+            if cab.status == CabStatus.to_pickup:
+                self.on_pickup(cab, event)
+
+            # cab arrive at passenger destination
+            elif cab.status == CabStatus.occupied:
+                trigger = self.on_dropoff(cab, trip_mi)
+                self.decide_and_apply(trigger)
+
+            # cab arrive at charge station
+            elif cab.status == CabStatus.to_charger:
+                self.station_arrive(cab)
+
+            # cab arrive at reposition node
+            elif cab.status == CabStatus.repositioning:
+                self.set_idle(cab)
+                self.decide_and_apply(event)
+
+
+        # charge complete event
+        elif event.kind == EventType.charge_complete:
+            cab = self.cabs[event.entity]
+            self.charge_done(cab)
+            self.decide_and_apply(event)
+
+
+        # passenger request timeout event
+        elif event.kind == EventType.request_timeout:
+            p = self.passengers[event.entity]
+
+            if p.status == PassStatus.waiting or p.status == PassStatus.assigned:
+                cab_id = p.cab
+                self.on_timeout(p)
+
+                # update new decision if cab is released
+                if cab_id is not None:
+                    self.decide_and_apply(event)
+
+
+        # cab standby timeout event
+        elif event.kind == EventType.standby_timeout:
+            cab = self.cabs[event.entity]
+
+            if self.standby_ok(cab):
+                self.log.append(event)
+                self.decide_and_apply(event)
+
+
+        # dispatch tick event
+        elif event.kind == EventType.dispatch_tick:
+            self.log.append(event)
+            self.decide_and_apply(event)
+
+
+        # cab depleted event
+        elif event.kind == EventType.cab_depleted:
+            cab = self.cabs[event.entity]
+
+            # skip outdated event
+            if self.is_outdated(event):
+                return
+
+            if event.data["status"] != cab.status:
+                return
+
+            self.on_depleted(cab)
+
+
 ## end of class Engine
 
 class StationQueue:

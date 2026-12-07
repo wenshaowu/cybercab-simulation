@@ -339,3 +339,17 @@ def test_on_dropoff():
     assert event.kind == EventType.dropoff
     assert event.data["trip_mi"] == 1.0
     assert engine.log[0] == event
+
+
+def test_handle():
+    engine = make_engine([])
+
+    p = Passenger(0, 10, NodeLoc(0), NodeLoc(1), 310, PassStatus.waiting, None, None, None)
+    engine.add_passenger(p)
+
+    event = engine.pop()
+    engine.now = event.t
+    engine.handle(event)
+
+    assert engine.log[0].kind == EventType.passenger_arrival
+    assert engine.pop().kind == EventType.request_timeout
