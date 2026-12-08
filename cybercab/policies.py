@@ -83,19 +83,19 @@ def estimate(world, a: Location, b: Location) -> tuple[float, float]:
 
     return (best_time, best_energy)
 
-def legs(cab: Cab, p: Passenger, world) -> tuple[float, float, float, float]:
-    pickup_time, to_pickup = estimate(world, cab.loc, p.origin)
-    _, trip = estimate(world, p.origin, p.dest)
-    to_charger = energy_to_charger(world, p.dest)
+def legs(cab: Cab, psg: Passenger, world) -> tuple[float, float, float, float]:
+    pickup_time, to_pickup = estimate(world, cab.loc, psg.origin)
+    _, trip = estimate(world, psg.origin, psg.dest)
+    to_charger = energy_to_charger(world, psg.dest)
 
     return (pickup_time, to_pickup, trip, to_charger)
 
-def greedy_pick(p: Passenger, cabs: list[Cab], now: float, world, config) -> Cab | None:
+def greedy_pick(psg: Passenger, cabs: list[Cab], now: float, world, config) -> Cab | None:
     best_cab = None
     best_arrive = float("inf")
 
     for c in cabs:
-        pickup_time, to_pickup, trip, to_charger = legs(c, p, world)
+        pickup_time, to_pickup, trip, to_charger = legs(c, psg, world)
 
         if pickup_time == float("inf") or trip == float("inf"):
             continue
@@ -114,11 +114,11 @@ def greedy_pick(p: Passenger, cabs: list[Cab], now: float, world, config) -> Cab
 
     return best_cab
 
-def make_domains(ps: list[Passenger], cabs: list[Cab], now: float, world, config) -> dict[int, list[tuple[int, float]]]:
+def make_domains(psg: list[Passenger], cabs: list[Cab], now: float, world, config) -> dict[int, list[tuple[int, float]]]:
     domains = {}
 
     # build domain for each passenger
-    for p in ps:
+    for p in psg:
         options = []
 
         for c in cabs:
