@@ -63,11 +63,17 @@
 
     <p>leave blank to use the default</p>
     simulation period (sec) <input id="endTime" type="number"><br>
+    max standby time (sec) <input id="maxStandby" type="number"><br>
+    batch window (sec) <input id="batchWindow" type="number"><br>
+    max batch size <input id="maxBatch" type="number"><br>
     demand forecast period (sec) <input id="forecast" type="number"><br>
     reposition search horizon (sec) <input id="horizon" type="number"><br>
     battery size (kWh) <input id="battery" type="number"><br>
     initial battery (%) <input id="initialBattery" type="number"><br>
     kWh per mi <input id="kwhPerMi" type="number"><br>
+    battery safety margin (kWh) <input id="margin" type="number"><br>
+    low battery threshold (%) <input id="lowBattery" type="number"><br>
+    high battery threshold (%) <input id="highBattery" type="number"><br>
     base fee ($) <input id="baseFee" type="number"><br>
     miles included in base fee (mi) <input id="includedMi" type="number"><br>
     price per mi ($) <input id="ratePerMi" type="number"><br>
@@ -287,11 +293,17 @@
           setValue("patience", d.params.patience_s);
         }
         setValue("endTime", d.params.end_time_s);
+        setValue("maxStandby", d.params.max_standby_s);
+        setValue("batchWindow", d.params.batch_window_s);
+        setValue("maxBatch", d.params.max_batch);
         setValue("forecast", d.params.forecast_s);
         setValue("horizon", d.params.horizon_s);
         setValue("battery", d.fleet.battery_kwh);
         setValue("initialBattery", d.fleet.initial_frac * 100);
         setValue("kwhPerMi", d.fleet.kwh_per_mi);
+        setValue("margin", d.params.margin_kwh);
+        setValue("lowBattery", d.params.low_frac * 100);
+        setValue("highBattery", d.params.high_frac * 100);
         setValue("baseFee", d.money.base_fee);
         setValue("includedMi", d.money.included_mi);
         setValue("ratePerMi", d.money.rate_per_mi);
@@ -329,8 +341,12 @@
         }
 
         addIfFilled(settings, "params", "end_time_s", "endTime");
+        addIfFilled(settings, "params", "max_standby_s", "maxStandby");
+        addIfFilled(settings, "params", "batch_window_s", "batchWindow");
+        addIfFilled(settings, "params", "max_batch", "maxBatch");
         addIfFilled(settings, "params", "forecast_s", "forecast");
         addIfFilled(settings, "params", "horizon_s", "horizon");
+        addIfFilled(settings, "params", "margin_kwh", "margin");
         addIfFilled(settings, "fleet", "battery_kwh", "battery");
         addIfFilled(settings, "fleet", "kwh_per_mi", "kwhPerMi");
         addIfFilled(settings, "money", "base_fee", "baseFee");
@@ -339,6 +355,12 @@
         addIfFilled(settings, "money", "price_per_kwh", "pricePerKwh");
         if (value("initialBattery") !== "") {
           settings.fleet.initial_frac = Number(value("initialBattery")) / 100;
+        }
+        if (value("lowBattery") !== "") {
+          settings.params.low_frac = Number(value("lowBattery")) / 100;
+        }
+        if (value("highBattery") !== "") {
+          settings.params.high_frac = Number(value("highBattery")) / 100;
         }
 
         const res = await fetch("/api/runs", {
