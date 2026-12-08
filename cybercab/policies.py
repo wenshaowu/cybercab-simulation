@@ -353,6 +353,32 @@ def decide(trigger: Event, now: float, cabs: list[Cab], waiting: list[Passenger]
                 actions.append(Assign(cab.id, p.id))
                 free.remove(cab)
 
+    elif config.dispatch == "csp":
+
+        # only assign passenger at dispatch tick
+        if trigger.kind == EventType.dispatch_tick and waiting and free:
+
+            # limit the num of passengers in batch
+            batch = waiting[:config.max_batch]
+
+            # calculate best assignment
+            assignment = csp_assign(batch, free, now, world, config)
+
+            # assign passenger
+            for p_id, cab_id in assignment.items():
+
+                # skip unassigned passenger
+                if cab_id is None:
+                    continue
+
+                actions.append(Assign(cab_id, p_id))
+
+                # remove assigned cab
+                for c in free:
+                    if c.id == cab_id:
+                        free.remove(c)
+                        break
+
 
     # repositioning action
     # calculate reposition after dropoff passenger or assign standby timeout
