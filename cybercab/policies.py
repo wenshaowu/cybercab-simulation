@@ -141,6 +141,87 @@ def make_domains(psg: list[Passenger], cabs: list[Cab], now: float, world, confi
     return domains
 
 
+def csp_update_best(assigned, served, total_time, best):
+
+    # maximize the num of assigned passengers
+    if served > best["served"]:
+        best["assignment"] = assigned.copy()
+        best["served"] = served
+        best["time"] = total_time
+
+    # minimize total pickup time
+    elif served == best["served"] and total_time < best["time"]:
+        best["assignment"] = assigned.copy()
+        best["time"] = total_time
+
+    # no update
+    else:
+        pass
+
+
+def csp_backtrack(psg, domains, index, assigned, used, total_time, best):
+
+    served = len(used)
+    remaining = len(psg) - index
+
+    # optimize: prune branches guarantee not the best result
+    if served + remaining < best["served"]:
+        return
+
+    # evaluate completed assignment
+    if index == len(psg):
+        csp_update_best(assigned, served, total_time, best)
+        return
+
+    # get current passenger
+    p = psg[index]
+
+    # iterate each cab
+    for cab_id, pickup_time in domains[p.id]:
+
+        # if cab already assigned, skip
+        if cab_id in used:
+            continue
+
+        # then assign cab
+        assigned[p.id] = cab_id
+        used.add(cab_id)
+
+        # search for next passenger
+        csp_backtrack(psg, domains, index + 1, assigned, used, total_time + pickup_time, best)
+
+        # undo assign
+        used.remove(cab_id)
+        del assigned[p.id]
+
+    # unassigned passenger
+    assigned[p.id] = None
+    csp_backtrack(psg, domains, index + 1, assigned, used, total_time, best)
+    del assigned[p.id]
+
+
+# Constraint Satisfaction Problem (CSP) for passenger assignment
+def csp_assign(psg: list[Passenger], cabs: list[Cab], now: float, world, config) -> dict[int, int | None]:
+
+    # build domains for passenger
+    domains = make_domains(psg, cabs, now, world, config)
+
+    # initialization
+    assigned = {}
+    used = set()
+
+    best = {
+        "assignment": {},
+        "served": -1,
+        "time": float("inf")
+    }
+
+    # backtrace for best assignment
+    csp_backtrack(psg, domains, 0, assigned, used, 0.0, best)
+
+    return best["assignment"]
+
+
 def pick_station(cab: Cab, world, queue_len: dict[int, int], config) -> int:
     best_station = world.stations[0].id
     best_cost = float("inf")

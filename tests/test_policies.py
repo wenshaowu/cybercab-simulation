@@ -1,7 +1,7 @@
 
 # tests/test_policies.py
 from cybercab.types import NodeLoc, EdgeLoc, Cab, CabStatus, Station, Passenger, PassStatus, Event, EventType
-from cybercab.policies import is_feasible, should_charge, energy_to_charger, fleet_charging, estimate, legs, greedy_pick, make_domains, pick_station, reposition_target, decide
+from cybercab.policies import is_feasible, should_charge, energy_to_charger, fleet_charging, estimate, legs, greedy_pick, make_domains, pick_station, reposition_target, decide, csp_assign
 from cybercab.decisions import Assign, Charge, Reposition
 from cybercab.world import World, nearest_charger, all_pairs, passenger_streets, node_arrival_rates
 from tests.fixtures.graph import grid2x2
@@ -181,3 +181,24 @@ def test_make_domains():
     domains = make_domains([p], [cab0, cab1], 0, world, config)
 
     assert domains == {0: [(1, 100.0)]}
+
+
+def test_csp_assign():
+    world = grid_world()
+
+    cab0 = make_cab(0, 0.8)
+    cab0.loc = NodeLoc(1)
+    cab1 = make_cab(1, 0.3)
+
+    p0 = Passenger(0, 0, NodeLoc(1), NodeLoc(3), 300, PassStatus.waiting, None, None, None)
+    p1 = Passenger(1, 0, NodeLoc(3), NodeLoc(0), 300, PassStatus.waiting, None, None, None)
+
+    with open("samples/request.json") as f:
+        config = load_config(json.load(f))
+
+    config.feasibility = "aware"
+    config.margin_kwh = 0.05
+
+    assignment = csp_assign([p0, p1], [cab0, cab1], 0, world, config)
+
+    assert assignment == {0: 1, 1: 0}
