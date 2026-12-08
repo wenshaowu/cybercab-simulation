@@ -4,6 +4,9 @@ import random
 from cybercab.types import Event, EVENT_PRIORITY, Edge, EventType, Passenger, PassStatus, Location, NodeLoc, Cab, CabStatus
 from cybercab.path import step_cost, step_end
 from cybercab.world import next_arrival, make_passenger
+from cybercab.policies import decide
+from cybercab.decisions import Action, Assign, Charge, Reposition
+from cybercab import search
 
 class Engine:
     def __init__(self, world, cabs, config):
@@ -49,6 +52,7 @@ class Engine:
         cab.route = left
         cab.leg_start = self.now
     
+
     def start_leg(self, cab: Cab, steps, status: CabStatus):
         cab.route = steps
         cab.leg_start = self.now
@@ -111,7 +115,7 @@ class Engine:
         self.finish_leg(cab)
         cab.battery_kwh = 0
         cab.status = CabStatus.depleted
-        log_event = Event(self.now, EventType.cab_depleted, cab.id, {"cab": cab.id, "status": before, "passenger": cab.passenger})
+        log_event = Event(self.now, EventType.cab_depleted, cab.id, {"cab": cab.id, "status": before, "passenger": cab.passenger, "loc": cab.loc})
         self.log.append(log_event)
         if cab.passenger is not None:
             p = self.passengers[cab.passenger]
@@ -121,13 +125,48 @@ class Engine:
                 update_passenger(p, "unassign", self.now)
             cab.passenger = None
 
-    def on_dropoff(self, cab: Cab, trip_mi: float):
+    def on_pickup(self, cab: Cab, trigger: Event):
+        p = self.passengers[cab.passenger]
+
+        # passenger already cancelled
+        if p.status == PassStatus.cancelled:
+            cab.passenger = None
+            self.set_idle(cab)
+            self.decide_and_apply(trigger)
+            return
+
+        # set energy budget for rcsp
+        budget = None
+        if self.config.search == "rcsp":
+            budget = cab.battery_kwh
+
+        # calculate route to passenger destination
+        graph = self.world.graph
+        search_func = search.make_search(self.config)
+        route = search.route_between(graph, cab.loc, p.dest, search_func, budget)
+
+        if route is None:
+            update_passenger(p, "unassign", self.now)
+            cab.passenger = None
+            self.set_idle(cab)
+            return
+
+        # update passenger status and log pickup event
+        update_passenger(p, "pickup", self.now)
+        log_event = Event(self.now, EventType.pickup, cab.id, {"cab": cab.id, "passenger": p.id})
+        self.log.append(log_event)
+
+        # start occupied leg
+        self.start_leg(cab, route.steps, CabStatus.occupied)
+
+    def on_dropoff(self, cab: Cab, trip_mi: float) -> Event:
         p = self.passengers[cab.passenger]
         update_passenger(p, "dropoff", self.now)
         log_event = Event(self.now, EventType.dropoff, cab.id, {"cab": cab.id, "passenger": p.id, "trip_mi": trip_mi})
         self.log.append(log_event)
         cab.passenger = None
         self.set_idle(cab)
+        return log_event
 
     def on_timeout(self, p: Passenger):
         p = self.passengers[p.id]
@@ -181,6 +220,224 @@ class Engine:
         if p.deadline != float("inf"):
             self.push(Event(p.deadline, EventType.request_timeout, p.id, {"passenger": p.id}))
         return p
+
+
+    def decide_and_apply(self, trigger: Event):
+        cabs = list(self.cabs.values())
+
+        # update current position and battery of reposition cab
+        for c in cabs:
+            if c.status == CabStatus.repositioning:
+                self.settle(c)
+
+        # get passenger waiting at current time
+        waiting = []
+        for p in self.passengers.values():
+            if p.status == PassStatus.waiting and p.t_request <= self.now:
+                waiting.append(p)
+
+        # sort passenger by the requested time
+        waiting.sort(key=lambda p: p.t_request)
+
+        # get currentqueue size of each charge station
+        queue_len = {}
+        for station_id, queue in self.queues.items():
+            queue_len[station_id] = queue.size()
+
+        # make fianl decision and apply action
+        actions = decide(trigger, self.now, cabs, waiting, self.world, self.config, queue_len)
+        self.apply(actions)
+
+
+    def apply(self, actions: list[Action]):
+        if not actions:
+            return
+
+        graph = self.world.graph
+        search_func = search.make_search(self.config)
+
+        # apply each action
+        for action in actions:
+            cab = self.cabs[action.cab]
+
+            # set energy budget for rcsp
+            budget = None
+            if self.config.search == "rcsp":
+                budget = cab.battery_kwh
+
+
+            # assign action
+            if isinstance(action, Assign):
+                p = self.passengers[action.passenger]
+
+                route = search.route_between(graph, cab.loc, p.origin, search_func, budget)
+
+                if route is None:
+                    continue
+
+                # update passenger and start pickup leg
+                cab.passenger = p.id
+                update_passenger(p, "assign", self.now, cab.id)
+                self.start_leg(cab, route.steps, CabStatus.to_pickup)
+
+
+            # charge action
+            elif isinstance(action, Charge):
+                station = self.stations[action.station]
+                target = NodeLoc(station.node)
+
+                route = search.route_between(graph, cab.loc, target, search_func, budget)
+
+                if route is None:
+                    continue
+
+                # set charge station and target battery level
+                cab.station = station.id
+                cab.charge_target = action.target_frac
+                self.start_leg(cab, route.steps, CabStatus.to_charger)
+
+
+            # reposition action
+            elif isinstance(action, Reposition):
+                target = NodeLoc(action.node)
+
+                route = search.route_between(graph, cab.loc, target, search_func, budget)
+
+                if route is None:
+                    continue
+
+                self.start_leg(cab, route.steps, CabStatus.repositioning)
+
+
+    def handle(self, event: Event):
+
+        # passenger arrival event
+        if event.kind == EventType.passenger_arrival:
+            self.on_arrival(event)
+            self.decide_and_apply(event)
+
+
+        # cab arrived event
+        elif event.kind == EventType.cab_arrived:
+            cab = self.cabs[event.entity]
+
+            # if outdated, not proceed
+            if self.is_outdated(event):
+                return
+
+            if event.data["status"] != cab.status:
+                return
+
+            # calculate trip distance
+            trip_mi = 0.0
+            for edge, mi in cab.route:
+                trip_mi += mi
+
+            # finish current leg
+            self.finish_leg(cab)
+            event.data["loc"] = cab.loc
+            self.log.append(event)
+
+            # cab arrive at passenger pickup location
+            if cab.status == CabStatus.to_pickup:
+                self.on_pickup(cab, event)
+
+            # cab arrive at passenger destination
+            elif cab.status == CabStatus.occupied:
+                trigger = self.on_dropoff(cab, trip_mi)
+                self.decide_and_apply(trigger)
+
+            # cab arrive at charge station
+            elif cab.status == CabStatus.to_charger:
+                self.station_arrive(cab)
+
+            # cab arrive at reposition node
+            elif cab.status == CabStatus.repositioning:
+                self.set_idle(cab)
+                self.decide_and_apply(event)
+
+
+        # charge complete event
+        elif event.kind == EventType.charge_complete:
+            cab = self.cabs[event.entity]
+            self.charge_done(cab)
+            self.decide_and_apply(event)
+
+
+        # passenger request timeout event
+        elif event.kind == EventType.request_timeout:
+            p = self.passengers[event.entity]
+
+            if p.status == PassStatus.waiting or p.status == PassStatus.assigned:
+                cab_id = p.cab
+                self.on_timeout(p)
+
+                # update new decision if cab is released
+                if cab_id is not None:
+                    self.decide_and_apply(event)
+
+
+        # cab standby timeout event
+        elif event.kind == EventType.standby_timeout:
+            cab = self.cabs[event.entity]
+
+            if self.standby_ok(cab):
+                self.log.append(event)
+                self.decide_and_apply(event)
+
+
+        # dispatch tick event
+        elif event.kind == EventType.dispatch_tick:
+            self.log.append(event)
+            self.decide_and_apply(event)
+
+
+        # cab depleted event
+        elif event.kind == EventType.cab_depleted:
+            cab = self.cabs[event.entity]
+
+            # skip outdated event
+            if self.is_outdated(event):
+                return
+
+            if event.data["status"] != cab.status:
+                return
+
+            self.on_depleted(cab)
+
+
+    def run(self, passengers: list[Passenger] | None = None) -> list[Event]:
+
+        # initialize event queue
+        self.initialize_queue(passengers)
+
+        # initialize cab standby timeout
+        for cab in self.cabs.values():
+            if cab.status == CabStatus.idle:
+                self.set_idle(cab)
+
+        # event loop core
+        while True:
+            event = self.pop()
+
+            if event is None:
+                break
+
+            if event.t > self.config.end_time_s:
+                break
+
+            self.now = event.t
+            self.handle(event)
+
+        # update moving cab status
+        self.now = self.config.end_time_s
+
+        for cab in self.cabs.values():
+            if cab.route:
+                self.settle(cab)
+
+        return self.log
+
 
 ## end of class Engine
 

@@ -153,6 +153,18 @@ def lookup(table: AllPairsTable, a: int, b: int) -> tuple[float, float]:
     j = table.node_index[b]
     return (table.time_s[i][j], table.energy_kwh[i][j])
 
+def node_arrival_rates(graph) -> dict[int, float]:
+    node_rates = {}
+    for n in graph.nodes():
+        node_rates[n] = 0.0
+
+    streets, rates = passenger_streets(graph)
+    for e, rate in zip(streets, rates):
+        node_rates[e.u] += rate / 2
+        node_rates[e.v] += rate / 2
+
+    return node_rates
+
 @dataclass
 class World:
     graph: SimpleCityGraph
@@ -162,7 +174,7 @@ class World:
     stations: list[Station]
     nearest_charger: dict[int, tuple[float, int | None]]
     all_pairs: AllPairsTable
-    demand: dict[int, float] | None
+    node_rates: dict[int, float]
 
 def make_stations(city: dict) -> list[Station]:
     stations = []
@@ -178,4 +190,5 @@ def setup_world(config: Config) -> World:
     dest_weights = [e.length_mi for e in streets]
     charger_table = nearest_charger(graph)
     pairs_table = all_pairs(graph)
-    return World(graph, streets, street_rate, dest_weights, stations, charger_table, pairs_table, None)
+    node_rates = node_arrival_rates(graph)
+    return World(graph, streets, street_rate, dest_weights, stations, charger_table, pairs_table, node_rates)

@@ -6,6 +6,16 @@ from cybercab.path import step_cost, step_end, location_xy
 from cybercab.engine import start_offset
 
 def summarize(passengers: list[Passenger], cabs: list[Cab], log: list[Event], config: Config) -> Summary:
+
+    # only get passengers within simulation time
+    active_passengers = []
+
+    for p in passengers:
+        if p.t_request <= config.end_time_s:
+            active_passengers.append(p)
+
+    passengers = active_passengers
+
     ## passenger metrics
     requests = len(passengers)
     served = sum(1 for p in passengers if p.status == PassStatus.completed)
@@ -64,6 +74,14 @@ def summarize(passengers: list[Passenger], cabs: list[Cab], log: list[Event], co
             charging[cab_id] = charging.get(cab_id, 0) + spent
         elif e.kind == EventType.cab_depleted:
             depleted_at[e.data["cab"]] = e.t
+
+    # add unfinished charging status
+    for cab in cabs:
+        if cab.status == CabStatus.charging:
+            spent = config.end_time_s - cab.available_at
+            charge_downtime_s += spent
+            charging[cab.id] = charging.get(cab.id, 0) + spent
+
     cost = total_mi * config.kwh_per_mi * config.price_per_kwh
     profit = revenue - cost
 
@@ -111,7 +129,6 @@ def summarize(passengers: list[Passenger], cabs: list[Cab], log: list[Event], co
 
 def to_timeline(log: list[Event], graph, passengers: dict[int, Passenger], capacity_kwh: float) -> list[dict]:
     items = []
-    last_xy = {}
 
     for e in log:
         if e.kind == EventType.cab_moved:
@@ -142,7 +159,6 @@ def to_timeline(log: list[Event], graph, passengers: dict[int, Passenger], capac
                 t += step_t
                 loc = end
                 offset = 0
-            last_xy[cab_id] = location_xy(graph, loc)
 
         elif e.kind == EventType.passenger_arrival:
             p = passengers[e.data["passenger"]]
@@ -215,18 +231,25 @@ def to_timeline(log: list[Event], graph, passengers: dict[int, Passenger], capac
                           "battery_frac": None,
                           "status": None})
 
+        # cab arrive at charge station
+        elif e.kind == EventType.cab_arrived:
+            if e.data["status"] == CabStatus.to_charger:
+                cab_id = e.data["cab"]
+                loc = e.data["loc"]
+                x0, y0 = location_xy(graph, loc)
+                items.append({"t": e.t,
+                              "type": "charge_start",
+                              "cab": cab_id,
+                              "passenger": None,
+                              "x0": x0, "y0": y0,
+                              "x1": x0, "y1": y0,
+                              "arrive_t": e.t,
+                              "battery_frac": None,
+                              "status": CabStatus.charging.value})
+
         elif e.kind == EventType.charge_complete:
             cab_id = e.data["cab"]
             x0, y0 = location_xy(graph, NodeLoc(e.data["station"]))
-            items.append({"t": e.data["since"],
-                          "type": "charge_start",
-                          "cab": cab_id,
-                          "passenger": None,
-                          "x0": x0, "y0": y0,
-                          "x1": x0, "y1": y0,
-                          "arrive_t": e.data["since"],
-                          "battery_frac": None,
-                          "status": CabStatus.charging.value})
             items.append({"t": e.t,
                           "type": "charge_end",
                           "cab": cab_id,
@@ -239,7 +262,8 @@ def to_timeline(log: list[Event], graph, passengers: dict[int, Passenger], capac
 
         elif e.kind == EventType.cab_depleted:
             cab_id = e.data["cab"]
-            x0, y0 = last_xy[cab_id]
+            loc = e.data["loc"]
+            x0, y0 = location_xy(graph, loc)
             items.append({"t": e.t,
                           "type": "depleted",
                           "cab": cab_id,

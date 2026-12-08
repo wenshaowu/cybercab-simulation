@@ -1,8 +1,11 @@
 # tests/test_engine.py
 from cybercab.types import Event, EventType, Edge, Passenger, PassStatus, NodeLoc, EdgeLoc, Cab, CabStatus, Station
 from cybercab.engine import Engine, drive_step, StationQueue, charge_time, update_passenger, scan_leg, split_leg
-from cybercab.world import World, nearest_charger, all_pairs, passenger_streets
+from cybercab.world import World, nearest_charger, all_pairs, passenger_streets, node_arrival_rates
 from cybercab.config import load_config
+from cybercab.decisions import Assign, Reposition
+from cybercab.path import make_route
+from cybercab import search
 from tests.fixtures.graph import grid2x2
 import json
 
@@ -122,7 +125,7 @@ def make_engine(cabs, rate=0.0):
     street_rate = [rate for e in streets]
     dest_weights = [e.length_mi for e in streets]
     world = World(graph, streets, street_rate, dest_weights, [Station(c, c, 22, 1) for c in graph.chargers()],
-                  nearest_charger(graph), all_pairs(graph), None)
+                  nearest_charger(graph), all_pairs(graph), node_arrival_rates(graph))
     config = load_config(json.load(open("samples/request.json")))
     config.end_time_s = 3600
     return Engine(world, cabs, config)
@@ -252,3 +255,111 @@ def test_add_passenger():
     timeout = engine.pop()
     assert timeout.kind == EventType.request_timeout
     assert timeout.t == 310
+
+
+def test_apply(monkeypatch):
+    cab = Cab(0, 1.0, 1.0, CabStatus.idle, NodeLoc(0), 0, [], None, None, 0, 0, 0)
+    engine = make_engine([cab])
+    engine.config.search = "ucs"
+
+    edge = engine.world.graph.edge(0, 1)
+    route = make_route([(edge, 1.0)])
+
+    # use known route for test
+    monkeypatch.setattr(search, "make_search", lambda config: None, raising=False)
+    monkeypatch.setattr(search, "route_between", lambda *args: route, raising=False)
+
+    engine.apply([Reposition(0, 1)])
+
+    assert cab.status == CabStatus.repositioning
+    assert cab.available_at == 50
+    assert engine.pop().kind == EventType.cab_arrived
+
+def test_decide_and_apply():
+    cab = moving_cab()
+    engine = make_engine([cab])
+    engine.now = 65
+
+    engine.config.dispatch = "greedy"
+    engine.config.feasibility = "unaware"
+
+    p = Passenger(0, 65, NodeLoc(1), NodeLoc(3), 365, PassStatus.waiting, None, None, None)
+    engine.passengers[p.id] = p
+
+    # save action without using
+    actions = []
+    engine.apply = actions.extend
+
+    trigger = Event(65, EventType.passenger_arrival, p.id, {"passenger": p.id})
+    engine.decide_and_apply(trigger)
+
+    assert cab.loc == EdgeLoc(0, 1, 0.5)
+    assert actions == [Assign(0, 0)]
+
+
+def test_on_pickup(monkeypatch):
+    cab = Cab(0, 1.0, 1.0, CabStatus.to_pickup, NodeLoc(1), 0, [], 0, None, 0, 0, 0)
+    engine = make_engine([cab])
+    engine.config.search = "ucs"
+
+    p = Passenger(0, 0, NodeLoc(1), NodeLoc(3), 300, PassStatus.assigned, 0, None, None)
+    engine.passengers[p.id] = p
+
+    edge = engine.world.graph.edge(1, 3)
+    route = make_route([(edge, 1.0)])
+
+    # use known route for test
+    monkeypatch.setattr(search, "make_search", lambda config: None, raising=False)
+    monkeypatch.setattr(search, "route_between", lambda *args: route, raising=False)
+
+    event = Event(0, EventType.cab_arrived, 0, {"cab": 0, "status": CabStatus.to_pickup})
+    engine.on_pickup(cab, event)
+
+    assert cab.status == CabStatus.occupied
+    assert p.status == PassStatus.riding
+    assert p.t_pickup == 0
+    assert cab.available_at == 100
+    assert engine.log[0].kind == EventType.pickup
+
+
+def test_on_dropoff():
+    cab = Cab(0, 0.9, 1.0, CabStatus.occupied, NodeLoc(3), 100, [], 0, None, 0, 0, 0)
+    engine = make_engine([cab])
+    engine.now = 100
+
+    p = Passenger(0, 0, NodeLoc(1), NodeLoc(3), 300, PassStatus.riding, 0, 0, None)
+    engine.passengers[p.id] = p
+
+    event = engine.on_dropoff(cab, 1.0)
+
+    assert cab.status == CabStatus.idle
+    assert cab.passenger == None
+    assert p.status == PassStatus.completed
+    assert p.t_dropoff == 100
+    assert event.kind == EventType.dropoff
+    assert event.data["trip_mi"] == 1.0
+    assert engine.log[0] == event
+
+
+def test_handle():
+    engine = make_engine([])
+
+    p = Passenger(0, 10, NodeLoc(0), NodeLoc(1), 310, PassStatus.waiting, None, None, None)
+    engine.add_passenger(p)
+
+    event = engine.pop()
+    engine.now = event.t
+    engine.handle(event)
+
+    assert engine.log[0].kind == EventType.passenger_arrival
+    assert engine.pop().kind == EventType.request_timeout
+
+
+def test_run():
+    engine = make_engine([])
+    engine.config.end_time_s = 100
+
+    log = engine.run([])
+
+    assert log == []
+    assert engine.now == 100

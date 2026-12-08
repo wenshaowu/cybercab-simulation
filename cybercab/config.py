@@ -20,8 +20,7 @@ class Config:
     margin_kwh: float
     low_frac: float
     high_frac: float
-    alpha: float
-    tau_s: float
+    forecast_s: float
     horizon_s: float
     max_batch: int
     feasibility: str
@@ -50,8 +49,7 @@ def load_config(data: dict) -> Config:
             margin_kwh=data.get("params").get("margin_kwh"),
             low_frac=data.get("params").get("low_frac"),
             high_frac=data.get("params").get("high_frac"),
-            alpha=data.get("params").get("alpha"),
-            tau_s=data.get("params").get("tau_s"),
+            forecast_s=data.get("params").get("forecast_s"),
             horizon_s=data.get("params").get("horizon_s"),
             max_batch=data.get("params").get("max_batch"),
             feasibility=data.get("strategy").get("feasibility"),

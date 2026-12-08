@@ -21,7 +21,7 @@ from cybercab.world import build_graph
 RESULTS = Path("results")
 SCENARIOS = Path("scenarios")
 DEFAULT_SETTINGS = Path("default_settings.json")
-USE_FAKE = True # use dummy page
+USE_FAKE = False # use dummy page
 
 jobs = asyncio.Queue()
 status = {}

@@ -90,9 +90,8 @@
         "margin_kwh": 1.0,
         "low_frac": 0.0,
         "high_frac": 1.0,
-        "alpha": 1.0,
-        "tau_s": 1.0,
-        "horizon_s": 1.0,
+        "forecast_s": 300.0,
+        "horizon_s": 200.0,
         "max_batch": 1
     },
     "strategy":{
