@@ -114,6 +114,32 @@ def greedy_pick(p: Passenger, cabs: list[Cab], now: float, world, config) -> Cab
 
     return best_cab
 
+def make_domains(ps: list[Passenger], cabs: list[Cab], now: float, world, config) -> dict[int, list[tuple[int, float]]]:
+    domains = {}
+
+    # build domain for each passenger
+    for p in ps:
+        options = []
+
+        for c in cabs:
+            # calculate pickup time and energy consumption
+            pickup_time, to_pickup, trip, to_charger = legs(c, p, world)
+
+            # skip unreachable path
+            if pickup_time == float("inf") or trip == float("inf"):
+                continue
+
+            # skip not feasible cab
+            if not is_feasible(c.battery_kwh, to_pickup, trip, to_charger, config.margin_kwh, config.feasibility):
+                continue
+
+            # store cab and pickup time
+            options.append((c.id, pickup_time))
+
+        domains[p.id] = options
+
+    return domains
+
 
 def pick_station(cab: Cab, world, queue_len: dict[int, int], config) -> int:
     best_station = world.stations[0].id

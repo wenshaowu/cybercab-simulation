@@ -1,6 +1,7 @@
+
 # tests/test_policies.py
 from cybercab.types import NodeLoc, EdgeLoc, Cab, CabStatus, Station, Passenger, PassStatus, Event, EventType
-from cybercab.policies import is_feasible, should_charge, energy_to_charger, fleet_charging, estimate, legs, greedy_pick, pick_station, reposition_target, decide
+from cybercab.policies import is_feasible, should_charge, energy_to_charger, fleet_charging, estimate, legs, greedy_pick, make_domains, pick_station, reposition_target, decide
 from cybercab.decisions import Assign, Charge, Reposition
 from cybercab.world import World, nearest_charger, all_pairs, passenger_streets, node_arrival_rates
 from tests.fixtures.graph import grid2x2
@@ -161,3 +162,22 @@ def test_decide():
     actions = decide(trigger, 10, cabs, [p], world, config, {3: 0})
 
     assert actions == [Charge(0, 3, 1.0), Assign(1, 0), Reposition(2, 3)]
+
+
+def test_make_domains():
+    world = grid_world()
+    cab0 = make_cab(0, 0.3)
+    cab1 = make_cab(1, 0.8)
+    cab1.loc = NodeLoc(3)
+
+    p = Passenger(0, 0, NodeLoc(1), NodeLoc(2), 300, PassStatus.waiting, None, None, None)
+
+    with open("samples/request.json") as f:
+        config = load_config(json.load(f))
+
+    config.margin_kwh = 0.05
+    config.feasibility = "aware"
+
+    domains = make_domains([p], [cab0, cab1], 0, world, config)
+
+    assert domains == {0: [(1, 100.0)]}
