@@ -87,13 +87,40 @@
     <pre id="queueOut"></pre>
 
     <h2>History</h2>
-    <button onclick="show('/api/history', 'historyOut')">History</button>
+    <button onclick="refreshReplayHistory(true)">History</button>
+    <div id="replayHistory"></div>
     <pre id="historyOut"></pre>
 
     <h2>Run</h2>
     name <input id="name" size="60">
     <button onclick="show('/api/runs/' + document.getElementById('name').value, 'runOut')">Get run</button>
     <pre id="runOut"></pre>
+
+    <h2 id="replaySection">Replay</h2>
+
+    <p id="replayName">No run selected</p>
+    <p id="replayMessage"></p>
+
+    <canvas id="replayCanvas" width="700" height="600" style="border:1px solid black"></canvas><br>
+
+    <button onclick="seekReplay(0)">Reset</button>
+    <button onclick="stepReplay(-1)">-1 sec</button>
+    <button onclick="playReplay()">Play</button>
+    <button onclick="pauseReplay()">Pause</button>
+    <button onclick="stepReplay(1)">+1 sec</button><br>
+
+    playback speed (x) <input id="replaySpeed" type="number" min="0.01" step="any" value="60"><br>
+
+    time (sec) <input id="replayTime" type="number" min="0" step="any" value="0" onfocus="pauseReplay()" onchange="seekReplay(this.value)">
+    <button onclick="seekReplay(document.getElementById('replayTime').value)">Go</button><br>
+
+    <input id="replaySlider" type="range" min="0" max="0" value="0" step="1" style="width:700px" oninput="seekReplay(this.value)"><br>
+
+    <span id="replayClock">0 / 0 sec</span>
+
+    <p id="replayLegend"></p>
+    <pre id="replayCabStates"></pre>
+    <pre id="replayPassengerStates"></pre>
 
 
     <script>
@@ -377,6 +404,11 @@
       makeEditor();
       loadScenarios();
       showDefaults();
+    </script>
+
+    <script src="replay.js"></script>
+    <script>
+      refreshReplayHistory();
     </script>
   </body>
 </html>
