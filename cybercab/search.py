@@ -22,11 +22,15 @@ def make_search(config: Config) -> Callable[[SimpleCityGraph, int, int, float | 
         def search(graph, start, goal, budget_kwh):
             return ucs(graph, start, goal, cost="time")
     elif config.search == "astar":
+        top_speed_mph = None
         def search(graph, start, goal, budget_kwh):
-            top_speed_mph = 0
-            for e in graph.edges:
-                if e.speed_mph > top_speed_mph:
-                    top_speed_mph = e.speed_mph
+            nonlocal top_speed_mph
+            if top_speed_mph is None:
+                top_speed_mph = 0
+                for n in graph.nodes():
+                    for e in graph.out_edges(n):
+                        if e.speed_mph > top_speed_mph:
+                            top_speed_mph = e.speed_mph
             return astar(graph, start, goal, top_speed_mph)
     elif config.search == "rcsp":
         def search(graph, start, goal, budget_kwh):
@@ -36,7 +40,7 @@ def make_search(config: Config) -> Callable[[SimpleCityGraph, int, int, float | 
     return search
 
 
-def ucs(graph, start: int, goal: int, cost: str) -> Path | None:
+def ucs(graph, start: int, goal: int, cost="time") -> Path | None:
     if start == goal:
         return Path([start], [], 0, 0, 1)
     
@@ -93,10 +97,10 @@ def ucs_order(graph, start: int, cutoff: float) -> list[tuple[int, float]]:
                 heappush(frontier, (new_c, e.v))
     return order
 
-# function to get estimate time (s) from a node to the goal, straight line km
+# function to get estimate time (s) from a node to the goal, straight line mi
 def estimate(graph, n, goal, top_speed_mph) -> float:
     distance_mi = dist(graph.coords(n), graph.coords(goal))
-    return distance_mi / (top_speed_mph * 3600)
+    return distance_mi / top_speed_mph * 3600
 
 def astar(graph, start: int, goal: int, top_speed_mph: float) -> Path | None:
     frontier = [(estimate(graph, start, goal, top_speed_mph), 0, start)]
@@ -162,8 +166,7 @@ def rcsp(graph, start: int, goal: int, budget_kwh: float) -> Path | None:
             new_energy = energy + e.energy_kwh
             if new_energy > budget_kwh:
                 continue
-            if e.v not in kept:
-                labels = kept[e.v]
+            labels = kept.setdefault(e.v, [])
             if is_efficient(labels, new_time, new_energy) is False:
                 continue
             labels.append((new_time, new_energy))
