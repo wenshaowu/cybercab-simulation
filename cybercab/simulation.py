@@ -39,6 +39,10 @@ def run(config: Config, passengers: list[Passenger] | None = None) -> dict:
     events = engine.run(passengers)
     summary = summarize(list(engine.passengers.values()), cabs, events, config)
     timeline = to_timeline(events, world.graph, engine.passengers, config.battery_kwh)
+
+    timeline.extend(engine.state_log)
+    timeline.sort(key=lambda item: item["t"])
+
     return {"summary": asdict(summary), "timeline": timeline}
 
 

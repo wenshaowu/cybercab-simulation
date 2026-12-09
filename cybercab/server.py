@@ -296,7 +296,12 @@ def get_run(name: str) -> dict:
         r = load_run(name)
         if r["meta"]["status"] == "failed":
             return {"status": "failed", "error": r["meta"]["error"]}
-        return {"status": "done", "summary": r["meta"]["summary"], "timeline": r["timeline"]}
+        return {
+            "status": "done",
+            "request": r["meta"]["request"],
+            "summary": r["meta"]["summary"],
+            "timeline": r["timeline"]
+        }
     if name in status:
         return {"status": status[name]}
     raise HTTPException(404, f"no run {name}")
