@@ -2,7 +2,7 @@
 import heapq
 import random
 from cybercab.types import Event, EVENT_PRIORITY, Edge, EventType, Passenger, PassStatus, Location, NodeLoc, Cab, CabStatus
-from cybercab.path import step_cost, step_end
+from cybercab.path import step_cost, step_end, location_xy
 from cybercab.world import next_arrival, make_passenger
 from cybercab.policies import decide
 from cybercab.decisions import Action, Assign, Charge, Reposition
@@ -20,8 +20,55 @@ class Engine:
         self.heap = []
         self.counter = 0
         self.log = []
+        self.state_log = []
         self.rng = random.Random(config.seed)
         self.next_pid = 0
+
+    def record_cab_state(self, cab: Cab, charging_phase=None):
+        x, y = location_xy(self.world.graph, cab.loc)
+        charge_rate = 0.0
+
+        if charging_phase == "charging":
+            station = self.stations[cab.station]
+            charge_rate = station.power_kw / cab.capacity_kwh / 3600
+
+        self.state_log.append({
+            "t": self.now,
+            "type": "cab_state",
+            "cab": cab.id,
+            "passenger": cab.passenger,
+            "x0": x,
+            "y0": y,
+            "x1": x,
+            "y1": y,
+            "arrive_t": self.now,
+            "battery_frac": cab.battery_kwh / cab.capacity_kwh,
+            "status": cab.status.value,
+            "station": cab.station,
+            "charging_phase": charging_phase,
+            "charge_target": cab.charge_target,
+            "charge_rate": charge_rate
+        })
+
+
+    def record_passenger_state(self, p: Passenger):
+        x0, y0 = location_xy(self.world.graph, p.origin)
+        x1, y1 = location_xy(self.world.graph, p.dest)
+
+        self.state_log.append({
+            "t": self.now,
+            "type": "passenger_state",
+            "cab": p.cab,
+            "passenger": p.id,
+            "x0": x0,
+            "y0": y0,
+            "x1": x1,
+            "y1": y1,
+            "arrive_t": self.now,
+            "battery_frac": None,
+            "status": p.status.value
+        })
+
 
     def push(self, event: Event):
         heapq.heappush(self.heap, (event.t, EVENT_PRIORITY.index(event.kind), self.counter, event))
@@ -66,6 +113,8 @@ class Engine:
         else:
             pass
 
+        self.record_cab_state(cab)
+
     def finish_leg(self, cab: Cab):
         self.settle(cab)
         cab.route = []
@@ -81,6 +130,7 @@ class Engine:
         cab.available_at = self.now
         cab.route = []
         self.push(Event(self.now + self.config.max_standby_s, EventType.standby_timeout, cab.id, {"cab": cab.id}))
+        self.record_cab_state(cab)
 
     def station_arrive(self, cab: Cab):
         s = cab.station
@@ -89,8 +139,9 @@ class Engine:
         if started:
             seconds = charge_time(cab.battery_kwh, cab.capacity_kwh, cab.charge_target, self.stations[s].power_kw)
             self.push(Event(self.now + seconds, EventType.charge_complete, cab.id, {"cab": cab.id, "station": s}))
+            self.record_cab_state(cab, "charging")
         else:
-            pass
+            self.record_cab_state(cab, "waiting")
 
     def charge_done(self, cab: Cab):
         s = cab.station
@@ -100,6 +151,7 @@ class Engine:
             n = self.cabs[next_cab]
             seconds = charge_time(n.battery_kwh, n.capacity_kwh, n.charge_target, self.stations[s].power_kw)
             self.push(Event(self.now + seconds, EventType.charge_complete, n.id, {"cab": n.id, "station": s}))
+            self.record_cab_state(n, "charging")
         log_event = Event(self.now, EventType.charge_complete, cab.id, 
                           {"cab": cab.id, "station": s, "battery": cab.battery_kwh, "since": cab.available_at,
                            "started": [next_cab] if next_cab is not None else []})
@@ -123,7 +175,10 @@ class Engine:
                 update_passenger(p, "fail", self.now)
             elif before == CabStatus.to_pickup:
                 update_passenger(p, "unassign", self.now)
+            self.record_passenger_state(p)
             cab.passenger = None
+
+        self.record_cab_state(cab)
 
     def on_pickup(self, cab: Cab, trigger: Event):
         p = self.passengers[cab.passenger]
@@ -147,6 +202,7 @@ class Engine:
 
         if route is None:
             update_passenger(p, "unassign", self.now)
+            self.record_passenger_state(p)
             cab.passenger = None
             self.set_idle(cab)
             return
@@ -156,6 +212,8 @@ class Engine:
         log_event = Event(self.now, EventType.pickup, cab.id, {"cab": cab.id, "passenger": p.id})
         self.log.append(log_event)
 
+        self.record_passenger_state(p)
+
         # start occupied leg
         self.start_leg(cab, route.steps, CabStatus.occupied)
 
@@ -164,6 +222,7 @@ class Engine:
         update_passenger(p, "dropoff", self.now)
         log_event = Event(self.now, EventType.dropoff, cab.id, {"cab": cab.id, "passenger": p.id, "trip_mi": trip_mi})
         self.log.append(log_event)
+        self.record_passenger_state(p)
         cab.passenger = None
         self.set_idle(cab)
         return log_event
@@ -176,6 +235,7 @@ class Engine:
         update_passenger(p, "timeout", self.now)
         log_event = Event(self.now, EventType.request_timeout, p.id, {"passenger": p.id})
         self.log.append(log_event)
+        self.record_passenger_state(p)
         if cab_id is not None:
             cab = self.cabs[cab_id]
             self.stop(cab)
@@ -217,6 +277,7 @@ class Engine:
             p = self.passengers[event.data["passenger"]]
         log_event = Event(self.now, EventType.passenger_arrival, p.id, {"street": i, "passenger": p.id})
         self.log.append(log_event)
+        self.record_passenger_state(p)
         if p.deadline != float("inf"):
             self.push(Event(p.deadline, EventType.request_timeout, p.id, {"passenger": p.id}))
         return p
@@ -278,6 +339,7 @@ class Engine:
                 # update passenger and start pickup leg
                 cab.passenger = p.id
                 update_passenger(p, "assign", self.now, cab.id)
+                self.record_passenger_state(p)
                 self.start_leg(cab, route.steps, CabStatus.to_pickup)
 
 
