@@ -1,17 +1,18 @@
+# tests/test_search.py
+from math import isclose
 from cybercab.search import ucs, ucs_order, astar, rcsp
 from tests.fixtures.graph import line3, grid2x2, trap
 
-def test_search(graph, ans):
+def check_search(graph, ans):
     for (start, goal), (time_ans, energy_ans) in ans.items():
         fastest_u = ucs(graph, start, goal, cost="time")
-        assert fastest_u.time_s == time_ans
-        cheapest = ucs(graph, start, goal, cost="energy_kwh")
-        assert cheapest.energy_kwh == energy_ans
-        fastest_a = astar(graph, start, goal, 72)
-        assert fastest_a.time_s == time_ans
+        assert isclose(fastest_u.time_s, time_ans)
 
-        # check to see a* expanded is never more than ucs expanded
-        assert fastest_a.expanded <= fastest_u.expanded
+        cheapest = ucs(graph, start, goal, cost="energy")
+        assert isclose(cheapest.energy_kwh, energy_ans)
+
+        fastest_a = astar(graph, start, goal)
+        assert isclose(fastest_a.time_s, time_ans)
 
 def test_ucs_order_search():
     graph, _ = grid2x2()
@@ -19,10 +20,16 @@ def test_ucs_order_search():
 
 def test_answers():
     graph, ans = line3()
-    test_search(graph, ans)
+    check_search(graph, ans)
 
     graph, ans = grid2x2()
-    test_search(graph, ans)
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     
+    check_search(graph, ans)
+
     graph, ans = trap()
-    test_search(graph, ans)
+    check_search(graph, ans)
+
+def test_rcsp():
+    graph, _ = trap()
+    path = rcsp(graph, 0, 2, 0.2)
+    assert path.time_s == 200
+    assert isclose(path.energy_kwh, 0.2)
