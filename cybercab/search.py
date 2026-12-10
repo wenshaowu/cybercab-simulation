@@ -1,5 +1,7 @@
+# cybercab/search.py
 from heapq import heappop, heappush
 from math import inf, dist
+from itertools import count
 
 from collections.abc import Callable
 from cybercab.types import Edge, Location, NodeLoc, EdgeLoc
@@ -22,12 +24,14 @@ def make_search(config: Config) -> Callable[[SimpleCityGraph, int, int, float | 
         def search(graph, start, goal, budget_kwh):
             return ucs(graph, start, goal, cost="time")
     elif config.search == "astar":
+        cached_graph = None
+        scale = 0.0
         def search(graph, start, goal, budget_kwh):
-            top_speed_mph = 0
-            for e in graph.edges:
-                if e.speed_mph > top_speed_mph:
-                    top_speed_mph = e.speed_mph
-            return astar(graph, start, goal, top_speed_mph)
+            nonlocal cached_graph, scale
+            if cached_graph is not graph:
+                scale = heuristic_scale(graph)
+                cached_graph = graph
+            return astar(graph, start, goal, scale)
     elif config.search == "rcsp":
         def search(graph, start, goal, budget_kwh):
             return rcsp(graph, start, goal, budget_kwh)
@@ -36,7 +40,10 @@ def make_search(config: Config) -> Callable[[SimpleCityGraph, int, int, float | 
     return search
 
 
-def ucs(graph, start: int, goal: int, cost: str) -> Path | None:
+def ucs(graph, start: int, goal: int, cost="time") -> Path | None:
+    if cost not in ("time", "energy"):
+        raise ValueError(f"unknown cost: {cost}")
+
     if start == goal:
         return Path([start], [], 0, 0, 1)
     
@@ -93,13 +100,35 @@ def ucs_order(graph, start: int, cutoff: float) -> list[tuple[int, float]]:
                 heappush(frontier, (new_c, e.v))
     return order
 
-# function to get estimate time (s) from a node to the goal, straight line km
-def estimate(graph, n, goal, top_speed_mph) -> float:
-    distance_mi = dist(graph.coords(n), graph.coords(goal))
-    return distance_mi / (top_speed_mph * 3600)
+# generate heuristic scale for a graph
+def heuristic_scale(graph) -> float:
+    scale = inf
 
-def astar(graph, start: int, goal: int, top_speed_mph: float) -> Path | None:
-    frontier = [(estimate(graph, start, goal, top_speed_mph), 0, start)]
+    for n in graph.nodes():
+        for e in graph.out_edges(n):
+            distance = dist(graph.coords(e.u), graph.coords(e.v))
+            if distance > 0:
+                ratio = e.travel_time_s / distance
+                if ratio < scale:
+                    scale = ratio
+
+    if scale == inf:
+        return 0.0
+    return scale
+
+# estimate distance from scale
+def estimate(graph, n, goal, scale) -> float:
+    distance = dist(graph.coords(n), graph.coords(goal))
+    return distance * scale
+
+def astar(graph, start: int, goal: int, scale: float | None = None) -> Path | None:
+    if start == goal:
+        return Path([start], [], 0, 0, 1)
+
+    if scale is None:
+        scale = heuristic_scale(graph)
+
+    frontier = [(estimate(graph, start, goal, scale), 0, start)]
     best = {start: 0}
     expanded = 0
     parent = {}
@@ -109,9 +138,6 @@ def astar(graph, start: int, goal: int, top_speed_mph: float) -> Path | None:
         if c > best[n]:
             continue
         expanded += 1
-
-        if start == goal:
-            return Path([start], [], 0, 0, 1)
 
         if n == goal:
             time_s = 0
@@ -129,7 +155,7 @@ def astar(graph, start: int, goal: int, top_speed_mph: float) -> Path | None:
             if c + w < best.get(e.v, inf):
                 best[e.v] = c + w
                 parent[e.v] = e
-                priority = c + w + estimate(graph, e.v, goal, top_speed_mph)
+                priority = c + w + estimate(graph, e.v, goal, scale)
                 heappush(frontier, (priority, c + w, e.v))
     return None
 
@@ -140,15 +166,25 @@ def is_efficient(labels, time, energy) -> bool:
             return False
     return True
 
-def rcsp(graph, start: int, goal: int, budget_kwh: float) -> Path | None:
-    # time, energy, place, streets taken
-    frontier = [(0, 0, start, [])]
+def rcsp(graph, start: int, goal: int, budget_kwh: float | None) -> Path | None:
+    if budget_kwh is None:
+        budget_kwh = inf
+    if budget_kwh < 0:
+        return None
+
+    # time, energy, place, counter, streets taken
+    counter = count()
+    frontier = [(0, 0, start, next(counter), [])]
     # (time, energy) of node kept
     kept = {start: [(0, 0)]}
     expanded = 0
 
     while frontier:
-        time, energy, n, edges = heappop(frontier)
+        time, energy, n, _, edges = heappop(frontier)
+
+        # optimize: skip dominated labels
+        if (time, energy) not in kept[n]:
+            continue
         expanded += 1
 
         if n == goal:
@@ -162,12 +198,17 @@ def rcsp(graph, start: int, goal: int, budget_kwh: float) -> Path | None:
             new_energy = energy + e.energy_kwh
             if new_energy > budget_kwh:
                 continue
-            if e.v not in kept:
-                labels = kept[e.v]
+            labels = kept.setdefault(e.v, [])
             if is_efficient(labels, new_time, new_energy) is False:
                 continue
+
+            # remove labels
+            for old_time, old_energy in labels[:]:
+                if new_time <= old_time and new_energy <= old_energy:
+                    labels.remove((old_time, old_energy))
+
             labels.append((new_time, new_energy))
-            heappush(frontier, (new_time, new_energy, e.v, edges + [e]))
+            heappush(frontier, (new_time, new_energy, e.v, next(counter), edges + [e]))
     return None
 
 def exits(graph, loc) -> list[tuple[int, list[tuple[Edge, float]]]]:
