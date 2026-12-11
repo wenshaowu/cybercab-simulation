@@ -1,0 +1,15 @@
+[Unit]
+Description=CyberCab Simulation
+After=network.target
+
+[Service]
+Type=simple
+User=azureuser
+WorkingDirectory=/home/azureuser/cybercab-simulation
+ExecStart=/home/azureuser/venv/bin/python -m uvicorn cybercab.server:app --host 127.0.0.1 --port 8000
+Environment=PYTHONUNBUFFERED=1
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
