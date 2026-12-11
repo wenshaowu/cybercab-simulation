@@ -1,0 +1,542 @@
+\documentclass[a4paper,12pt]{article}
+
+\usepackage[margin=0.7in]{geometry}
+\usepackage{setspace}
+\usepackage{titlesec}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage[hidelinks]{hyperref}
+\usepackage{caption}
+\usepackage{placeins}
+
+\setlist[itemize]{nosep,topsep=4pt}
+
+\renewcommand{\thesection}{\Roman{section}.}
+\renewcommand{\thesubsection}{\Alph{subsection}.}
+\renewcommand{\thesubsubsection}{\arabic{subsubsection})}
+
+\setcounter{secnumdepth}{3}
+
+\titleformat{\section}
+    {\large\bfseries}
+    {\thesection}{0.7em}{}
+
+\titleformat{\subsection}
+    {\normalsize\bfseries}
+    {\thesubsection}{0.7em}{}
+
+\titleformat{\subsubsection}[runin]
+    {\normalfont\normalsize\itshape}
+    {\thesubsubsection}{0.5em}{}[:]
+
+\titlespacing*{\subsubsection}
+    {\parindent}{6pt}{0.5em}
+
+\setstretch{1.06}
+\setlength{\parindent}{1em}
+\setlength{\parskip}{3pt}
+\captionsetup{font=small,labelfont=bf}
+
+% Figure and table spacing
+\setlength{\textfloatsep}{12pt plus 3pt minus 3pt}
+\setlength{\floatsep}{10pt plus 3pt minus 3pt}
+\setlength{\intextsep}{10pt plus 3pt minus 3pt}
+
+% Float placement
+\renewcommand{\topfraction}{0.90}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.10}
+\renewcommand{\floatpagefraction}{0.75}
+
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{4}
+
+% Prevent isolated lines across page breaks
+\clubpenalty=10000
+\widowpenalty=10000
+
+\begin{document}
+    \begin{center}
+        {\LARGE\textbf{Final Project Report: CyberCab Simulation}}\\[10pt]
+        {\Large\textit{CPSC 481-07: Artificial Intelligence}}\\[5pt]
+        {\large Fall 2026}\\[10pt]
+    \end{center}
+
+    \begin{center}
+        \begin{minipage}{0.46\textwidth}
+            \centering
+            Wen-Shao Wu\\
+            \small
+            \textit{Dept. of Computer Science\\
+            California State University, Fullerton}\\
+            wenshao.wu@csu.fullerton.edu
+        \end{minipage}
+        \hfill
+        \begin{minipage}{0.46\textwidth}
+            \centering
+            Kayla Ngo\\
+            \small
+            \textit{Dept. of Computer Science\\
+            California State University, Fullerton}\\
+            kngo29@csu.fullerton.edu
+        \end{minipage}
+    \end{center}
+
+    \begin{abstract}
+        CyberCab Simulation is a configurable discrete-event simulator for evaluating artificial intelligence (AI) strategies in autonomous electric taxi fleets. The project combines route planning, passenger dispatch and energy-aware fleet management. A total of 288 simulations were conducted across 48 strategy combinations, three passenger patience settings and two synthetic city scenarios. In the Uniform City, the three route search algorithms achieved similar trip completion rates, while batch dispatch improved passenger service. In the Heterogeneous City with limited battery capacity, A* reduced average search expansions by 40.1\% compared with uniform-cost search (UCS). Resource-constrained shortest path (RCSP) improved average trip completion from 32.51\% to 47.66\%, with no vehicle depletion in its 48 tested configurations. Energy-aware dispatch further improved passenger service, while fleet-level coordination reduced repositioning mileage in both scenarios. The results show that different operating conditions favor different AI strategies.
+    \end{abstract}
+
+    \section{Introduction and Motivation}
+
+        Autonomous electric ride-hailing services face challenges beyond conventional passenger transportation. A vehicle must serve passengers while maintaining enough battery energy to reach a charging station. Selecting the vehicle with the shortest pickup time may result in a trip that exceeds its available battery energy. Charging reduces vehicle availability, while uncoordinated repositioning can lead to unnecessary travel.
+
+        Yi and Smart \cite{yi2021} studied integrated dispatching and charging management for autonomous electric vehicle fleets using an agent-based simulation. Dean et al. \cite{dean2022} examined the benefits of jointly optimizing charging and repositioning decisions through large-scale simulation. While these studies mainly focus on optimizing fleet operations, this project compares classical AI algorithms and their interactions with fleet management policies.
+
+        The simulator provides a configurable environment for studying high-level vehicle decisions rather than vehicle perception or autonomous driving control. The objective is to investigate whether heuristic search reduces search work, whether energy constraints improve passenger service, and how fleet coordination affects operational efficiency. Each strategy can be configured independently, allowing individual strategies and their combinations to be evaluated under different operating conditions.
+
+    \section{Simulation Environment and System Design}
+
+        \subsection{City graph and vehicle model}
+
+            The city is represented as a graph of intersections and bidirectional streets. Each node can be a normal intersection, a charging station, or a closed intersection. Streets have configurable distances, speed limits and passenger arrival rates. Travel time is calculated from distance and speed. Following common modeling assumptions in electric vehicle fleet studies \cite{ma2022}, energy consumption is proportional to the distance traveled. Closed intersections and their connected streets are excluded from route planning.
+
+            Passengers and vehicles can be located at intersections or at any position along a street. The route planner includes partial street segments when calculating travel time and energy consumption between these locations.
+
+            Each cab maintains its current location, remaining battery energy and operational state. Its main states are idle, traveling to pickup, occupied, traveling to a charger, charging, repositioning and depleted. Battery energy decreases as the vehicle travels. A vehicle that runs out of energy is removed from service.
+
+        \subsection{Discrete-event simulation}
+
+            The simulator follows the discrete-event simulation approach described by Law \cite{law2015}. In this approach, the system changes when an event occurs rather than at fixed time intervals. Events are stored in a priority queue and processed in chronological order. The engine advances the simulation clock to the next event, updates the system state, applies the selected decision policies and schedules new events.
+
+            \begin{figure}[!htbp]
+                \centering
+                \includegraphics[width=0.98\textwidth]{simulation_workflow.png}
+                \caption{Simplified event-driven simulation workflow.}
+                \label{fig:workflow}
+            \end{figure}
+
+            As shown in Figure~\ref{fig:workflow}, events include passenger arrivals, pickups, drop-offs, charging completion and patience expiration. The simulator can skip periods in which no event occurs. Vehicle movements that have not finished when the simulation ends are also included when calculating mileage and energy consumption.
+
+        \subsection{Passenger demand}
+
+            Passenger arrivals are modeled using a Poisson process \cite{law2015}. Requests occur randomly over time according to a specified average arrival rate. The time between consecutive requests follows an exponential distribution.
+
+            The arrival rates from both directions of a street are combined. Pickup locations are randomly selected along each street. Longer streets have a higher probability of being selected as passenger destinations, and the destination location is randomly selected along the chosen street.
+
+            Each passenger has a patience limit that defines how long they are willing to wait before pickup. A request is cancelled if this limit is exceeded. Passenger outcomes are classified as completed, cancelled, failed, or unfinished. A fixed random seed is used so that different strategies can be tested with the same passenger requests within each scenario.
+
+    \section{AI Algorithms and Decision Policies}
+
+        \subsection{Route planning}
+
+            The objective of route planning is to minimize travel time. UCS and A* are implemented using classical AI search methods described by Russell and Norvig \cite{russell2021}. RCSP extends the shortest path problem by considering the available battery energy.
+
+            \subsubsection{Uniform-cost search (UCS)}
+            UCS expands nodes in order of accumulated travel time, $g(n)$, and returns the fastest route when the destination is reached. For graphs with nonnegative edge costs, UCS follows the same shortest path principle as Dijkstra's algorithm \cite{dijkstra1959}. It serves as the baseline for the route planning experiments.
+
+            \subsubsection{A* search}
+            A* uses heuristic information to guide the search toward the destination \cite{hart1968}. It evaluates nodes using $f(n)=g(n)+h(n)$, where $g(n)$ is the accumulated travel time and $h(n)$ estimates the remaining travel time.
+
+            The heuristic is calculated by multiplying the Euclidean distance to the destination by the minimum travel time per coordinate unit in the graph. This ensures that the heuristic does not overestimate the shortest travel time. A* can therefore find a route with the same optimal cost as UCS while potentially expanding fewer nodes.
+
+            \subsubsection{Resource-constrained shortest path (RCSP)}
+            RCSP extends the shortest path problem by adding resource constraints \cite{irnich2005}. In this project, RCSP finds the fastest route that does not exceed the available battery energy:
+
+            \begin{equation}
+                E_{\mathrm{route}}\leq B.
+            \end{equation}
+
+            Here $E_{\mathrm{route}}$ is the energy required for the route and $B$ is the remaining battery energy. RCSP maintains multiple time--energy labels at each node because a faster route may consume more energy than a slower route. Each label records the travel time and energy consumption of a possible route to that node.
+
+            To reduce unnecessary search work, a label is discarded if another label at the same node requires no more travel time and no more energy. If no route satisfies the battery constraint, RCSP returns no path.
+
+        \subsection{Routing estimates and energy feasibility}
+
+            The simulator uses the Floyd--Warshall algorithm \cite{floyd1962} to calculate the shortest travel times between all pairs of nodes and records the energy required for those routes. A multi-source implementation of Dijkstra's algorithm \cite{dijkstra1959} calculates the minimum energy needed to reach any charging station. These values are calculated in advance to reduce repeated routing computations during passenger assignment.
+
+            Energy-unaware dispatch checks vehicle availability and whether a route exists, but does not check the remaining battery energy. Energy-aware dispatch additionally requires
+
+            \begin{equation}
+                E_{\mathrm{pickup}}+E_{\mathrm{trip}}+
+                E_{\mathrm{charger}}+E_{\mathrm{margin}}\leq B.
+            \end{equation}
+
+            The terms represent the estimated energy needed to reach the passenger, complete the trip, reach a charging station and maintain a safety reserve.
+
+            RCSP checks the battery energy required for an individual route, while energy-aware dispatch checks the estimated energy required for the entire passenger assignment. The two methods serve different but complementary purposes.
+
+        \subsection{Passenger dispatch: Greedy and CSP}
+
+            Passenger dispatch is a matching problem between waiting passengers and available vehicles. Winter et al. \cite{winter2021} describe a rule-based dispatch method that includes first-in-first-out (FIFO) assignment. Yang et al. \cite{yang2020} examine the trade-off between assigning passengers immediately and collecting multiple requests for batch matching. The simulator implements two simplified dispatch methods based on these concepts.
+
+            \subsubsection{Greedy dispatch}
+            Passenger requests are processed in arrival order. Each passenger is assigned to the eligible cab with the shortest estimated pickup time, subject to the selected energy feasibility rule. Only idle or repositioning vehicles are eligible for assignment.
+
+            \subsubsection{Constraint satisfaction problem (CSP)}
+            Batch dispatch is formulated as a constraint satisfaction problem using backtracking and pruning \cite{russell2021}. Each passenger is a variable whose domain contains eligible cabs and an option to remain unassigned. The main constraint is that each cab can be assigned to at most one passenger.
+
+            The solver first maximizes the number of passenger assignments. Among solutions with the same number of assignments, it selects the one with the shortest total estimated pickup time.
+
+            Backtracking explores different combinations of passenger and vehicle assignments. A branch is pruned if assigning all remaining passengers would still result in fewer assignments than the best solution found so far. The batch size is limited to reduce computation.
+
+            Unlike greedy dispatch, CSP considers multiple requests together, but passengers may need to wait until the next dispatch event.
+
+        \subsection{Charging strategy}
+
+            Charging management affects vehicle availability and fleet service performance \cite{yi2021,dean2022}. Battery level thresholds and simplified charging models are commonly used in electric vehicle fleet studies \cite{ma2022}. Two charging strategies are implemented using the state of charge (SOC), which represents the remaining battery energy as a percentage of total capacity.
+
+            \subsubsection{Reactive charging}
+            A vehicle is sent to a charging station when its SOC falls below 20\%, with a target of 100\%.
+
+            \subsubsection{Proactive charging}
+            This strategy includes the reactive charging rule. It also allows idle vehicles below 80\% SOC to charge to 80\% during periods of low demand. Low demand is identified when the number of waiting passengers is less than half the number of idle cabs.
+
+            Charging stations are selected based on estimated travel time and waiting time at the station. Each station has a limited number of charging slots and operates at constant charging power. Fleet-level charging coordination considers available charging slots and gives priority to vehicles with lower SOC. The specific thresholds and demand conditions are configurable rules designed for this project.
+
+        \subsection{Fleet coordination and repositioning}
+
+            Idle vehicles may reposition after dropping off a passenger or waiting for an extended period. Candidate destinations are limited by a maximum repositioning travel time. The repositioning policies are simplified node-based adaptations of the Demand Anticipation and Demand--Supply Balancing strategies described by Winter et al. \cite{winter2021}.
+
+            \subsubsection{Demand Anticipation (DA)}
+            In the per-cab strategy, each vehicle moves toward areas with higher expected passenger demand without considering the number of other available vehicles in those areas.
+
+            \subsubsection{Demand--Supply Balancing (DSB)}
+            In the fleet-wide strategy, repositioning decisions consider both expected passenger demand and the number of available vehicles in each area. The demand and supply deficit are calculated as
+
+            \begin{equation}
+                D_i=\lambda_i H,\qquad S_i=D_i-N_i,
+            \end{equation}
+
+            where $D_i$ is the expected passenger demand, $\lambda_i$ is the local passenger arrival rate, $H$ is the forecast interval, $N_i$ is the number of available cabs associated with node $i$, and $S_i$ is the demand--supply deficit.
+
+            The fleet policy favors areas where expected demand exceeds the available vehicle supply. It also avoids moving vehicles away from areas that already have insufficient supply. Unlike approaches that jointly optimize charging and repositioning \cite{dean2022}, our approach applies these heuristic policies in sequence. The policies are simplified methods designed for this project rather than global fleet optimization methods.
+
+    \section{Performance Metrics and Economic Model}
+
+        The simulator evaluates passenger service, fleet operations and route search performance using the metrics in Table~\ref{tab:metrics}.
+
+        \begin{table}[!htbp]
+            \centering\small
+            \caption{Performance metrics.}
+            \label{tab:metrics}
+            \begin{tabular}{p{0.30\textwidth}p{0.60\textwidth}}
+                \toprule
+                Metric & Definition \\
+                \midrule
+                Pickup success rate & Picked-up passengers / total requests \\
+                Trip completion rate & Completed trips / total requests \\
+                Cancellation rate & Cancelled requests / total requests \\
+                Waiting time & Time from request to pickup (mean and 95th percentile) \\
+                Empty mileage & Distance traveled without passengers \\
+                Charging downtime & Accumulated time spent charging or waiting for charging \\
+                Depleted cabs & Vehicles that run out of energy \\
+                Search expansions & Average expansions per successful search \\
+                Search success rate & Search calls returning a valid path / total search calls \\
+                \bottomrule
+            \end{tabular}
+        \end{table}
+
+        Waiting time is calculated only for passengers who were successfully picked up. Empty mileage is divided into pickup, repositioning and charging mileage.
+
+        Search expansions count processed nodes for UCS and A*, but time--energy labels for RCSP. The average is calculated by dividing the total recorded expansions by the number of successful node-to-node search calls. Failed searches, precomputed routes and direct routes along a single street are excluded from the expansion measurement.
+
+        Search success rate measures the proportion of search calls that return a route satisfying the constraints of the selected algorithm. It does not measure whether passengers successfully complete their trips.
+
+        The economic model uses the 2023 Los Angeles Department of Transportation (LADOT) taxi rates as a historical fare benchmark \cite{ladot2023}. The base fare is \$3.10 for approximately 0.11 mile, followed by \$2.97 per additional mile. Electricity costs are estimated using an assumed energy consumption rate of 0.25 kWh/mi and a price of \$0.26/kWh. The estimated margin is passenger revenue minus electricity costs. Other operating expenses are not included.
+
+    \FloatBarrier
+
+    \section{Experimental Setup}
+
+        \subsection{Strategy combinations}
+
+            The simulator provides five configurable strategy dimensions, as shown in Table~\ref{tab:strategies}. All 48 combinations are evaluated at passenger patience settings of 300 seconds, 600 seconds and unlimited waiting, resulting in 144 simulations per scenario.
+
+            \begin{table}[!htbp]
+                \centering\small
+                \caption{Experimental strategy dimensions.}
+                \label{tab:strategies}
+                \begin{tabular}{ll}
+                    \toprule
+                    Strategy & Options \\
+                    \midrule
+                    Route search & UCS, A*, RCSP \\
+                    Dispatch & Greedy, CSP \\
+                    Energy feasibility & Unaware, aware \\
+                    Charging & Reactive, proactive \\
+                    Decision scope & Per-cab, fleet-wide \\
+                    \bottomrule
+                \end{tabular}
+            \end{table}
+
+        \subsection{Experimental scenarios}
+
+            Two 4-by-4 city grids are used, each containing 16 intersections, 24 bidirectional streets and three charging stations. The road networks are shown in Figure~\ref{fig:maps}.
+
+            The Uniform City serves as the baseline scenario, where all roads have the same distance and speed limit. Therefore, the fastest route also minimizes travel distance and energy consumption.
+
+            The Heterogeneous City introduces a faster but longer expressway across the top row. A reduced effective battery capacity of 6 kWh is used to make energy constraints more noticeable and to evaluate the trade-off between travel time and energy consumption.
+
+            % Keep Figure 2 and Table 3 together
+            \FloatBarrier
+
+            \noindent
+            \begin{minipage}{\textwidth}
+                \centering
+
+                \includegraphics[width=0.75\textwidth]{experimental_maps.png}
+
+                \captionof{figure}{Experimental road networks. The diagram represents graph connectivity rather than physical scale.}
+                \label{fig:maps}
+
+                \vspace{12pt}
+
+                \captionof{table}{Scenario-specific configuration.}
+                \label{tab:scenarios}
+
+                {\small
+                \begin{tabular}{lll}
+                    \toprule
+                    Parameter & Uniform City & Heterogeneous City \\
+                    \midrule
+                    Regular road distance / speed & 1 mi / 25 mph & 1 mi / 15 mph \\
+                    Expressway distance / speed & None & 3 mi / 60 mph \\
+                    Charging station nodes & 0, 6, 15 & 0, 3, 15 \\
+                    Effective battery capacity & 60 kWh & 6 kWh \\
+                    Energy safety margin & 2 kWh & 0.25 kWh \\
+                    Arrival rate per street & 2 passengers/h & 1 passenger/h \\
+                    Requests per run (seed 1) & 1,192 & 582 \\
+                    Simulations & 144 & 144 \\
+                    \bottomrule
+                \end{tabular}
+                }
+
+            \end{minipage}
+            \par
+
+            \begin{table}[!htbp]
+                \centering\small
+                \caption{Common simulation parameters.}
+                \label{tab:common}
+                \begin{tabular}{ll@{\qquad}ll}
+                    \toprule
+                    Parameter & Value & Parameter & Value \\
+                    \midrule
+                    Fleet size & 10 & Duration & 86,400 s \\
+                    Initial SOC & 100\% & Random seed & 1 \\
+                    Energy consumption & 0.25 kWh/mi & Charging power & 50 kW/slot \\
+                    Slots per station & 2 & Low/high SOC & 20\% / 80\% \\
+                    CSP window & 30 s & Maximum batch & 4 \\
+                    Maximum standby & 300 s & Forecast interval & 300 s \\
+                    Reposition horizon & 200 s & Patience & 300/600 s, unlimited \\
+                    \bottomrule
+                \end{tabular}
+            \end{table}
+
+        \FloatBarrier
+
+        \subsection{Evaluation procedure}
+
+            A total of 288 simulations were conducted using the configurations in Tables~\ref{tab:scenarios} and~\ref{tab:common}. Results are compared using averages across the corresponding configurations. Each matched comparison changes only one strategy while keeping the other strategies and passenger patience the same within a scenario.
+
+            Each scenario uses a single random seed. Since road costs, battery capacity, charging station locations, arrival rates and energy safety margins differ between the two scenarios, the differences in their results cannot be attributed to a single parameter.
+
+    \section{Experimental Results and Discussion}
+
+        \subsection{Search algorithm performance}
+
+            Table~\ref{tab:searchresults} summarizes the route search results. In the Uniform City, all three algorithms achieved approximately 81\% trip completion, and no vehicles ran out of battery energy. UCS and RCSP produced equivalent operational results across their 48 matched configurations. This suggests that battery capacity was sufficient under the tested conditions.
+
+            \begin{table}[!htbp]
+                \centering\small
+                \caption{Search performance across 48 configurations per algorithm in each scenario.}
+                \label{tab:searchresults}
+                \begin{tabular}{lrrr}
+                    \toprule
+                    Metric & UCS & A* & RCSP \\
+                    \midrule
+                    \multicolumn{4}{l}{\textit{Uniform City}} \\
+                    Trip completion rate & 81.32\% & 81.41\% & 81.32\% \\
+                    Mean depleted cabs/run & 0 & 0 & 0 \\
+                    \addlinespace
+                    \multicolumn{4}{l}{\textit{Heterogeneous City}} \\
+                    Trip completion rate & 32.51\% & 33.28\% & \textbf{47.66\%} \\
+                    Expansions/successful search$^*$ & 7.02 & \textbf{4.20} & 8.13 \\
+                    Search success rate$^*$ & 100\% & 100\% & 19.17\% \\
+                    Mean depleted cabs/run & 6.48 & 6.44 & \textbf{0} \\
+                    \bottomrule
+                    \multicolumn{4}{l}{\footnotesize $^*$Calculated across search calls; RCSP counts labels, not nodes.} \\
+                \end{tabular}
+            \end{table}
+
+            In the Heterogeneous City, A* reduced average search expansions from 7.02 to 4.20 compared with UCS, a reduction of 40.1\%. Its average expansion count was lower in all 48 matched configurations. This shows that A* reduced search work, although it does not necessarily indicate the same reduction in CPU time. Search expansion measurements are not available for the Uniform City.
+
+            RCSP improved average trip completion from 32.51\% to 47.66\%, an increase of 15.15 percentage points. It performed better than UCS in 39 matched configurations and produced the same completion results in the remaining nine. No vehicles ran out of energy under RCSP. However, vehicles may still remain idle if they cannot find a route within their available battery energy.
+
+            UCS and A* achieved a 100\% search success rate because the experimental road networks are connected and neither algorithm checks the battery constraint. RCSP returns no path when the available energy is insufficient for any route. Its lower search success rate does not mean that the algorithm is operating incorrectly.
+
+        \FloatBarrier
+
+        \subsection{Interaction between route search and energy feasibility}
+
+            Energy-aware dispatch did not change operational results in the Uniform City. In the Heterogeneous City, it increased average trip completion from 22.78\% to 52.85\%. It improved completion in 68 of the 72 matched configurations and produced the same results in the remaining four.
+
+            \begin{figure}[!htbp]
+                \centering
+                \includegraphics[width=0.96\textwidth]{passenger_outcomes.png}
+                \caption{Passenger outcomes in the Heterogeneous City, grouped by route search algorithm and energy feasibility. Each bar averages 24 configurations.}
+                \label{fig:outcomes}
+            \end{figure}
+
+            Figure~\ref{fig:outcomes} shows the benefit of combining RCSP with energy-aware dispatch. The average RCSP trip completion rate increased from 27.54\% to 67.77\% when energy-aware dispatch was enabled.
+
+            RCSP search success also increased from 7.61\% to 91.46\%. Without energy-aware dispatch, passenger assignments may lead to repeated searches for routes that exceed the available battery energy. Energy-aware dispatch can reject these assignments before the route search begins. The results suggest that combining the two methods can reduce unsuccessful searches and improve passenger service.
+
+            Vehicle depletion still occurred under UCS and A* in some energy-aware configurations. One possible reason is that later charging and repositioning decisions may exceed the battery energy available at that time. Although the results do not identify the exact cause of every depletion event, they suggest that energy constraints should be considered during all vehicle movements.
+
+        \FloatBarrier
+
+        \subsection{Dispatch, charging and fleet coordination}
+
+            Table~\ref{tab:otherresults} compares the fleet management strategies across both experimental scenarios.
+
+            \begin{table}[!htbp]
+                \centering\small
+                \caption{Average service and fleet metrics by strategy axis.}
+                \label{tab:otherresults}
+                \begin{tabular}{llrr}
+                    \toprule
+                    Strategy axis & Option & Uniform City & Heterogeneous City \\
+                    \midrule
+                    \multicolumn{4}{l}{\textit{Trip completion rate}} \\
+                    Dispatch & Greedy & 78.37\% & 37.54\% \\
+                     & CSP & 84.33\% & 38.09\% \\
+                    Energy feasibility & Unaware & 81.35\% & 22.78\% \\
+                     & Aware & 81.35\% & 52.85\% \\
+                    Charging & Reactive & 84.49\% & 33.51\% \\
+                     & Proactive & 78.21\% & 42.12\% \\
+                    \addlinespace
+                    \multicolumn{4}{l}{\textit{Repositioning mileage (mi/run)}} \\
+                    Decision scope & Per-cab & 204.71 & 210.02 \\
+                     & Fleet & 66.12 & 95.76 \\
+                    \bottomrule
+                \end{tabular}
+            \end{table}
+
+            \subsubsection{Passenger dispatch}
+            CSP improved trip completion from 78.37\% to 84.33\% in the Uniform City and performed better in all 72 matched comparisons. Its improvement in the Heterogeneous City was smaller, with 46 configurations improving and 26 performing worse. This suggests that better passenger assignment alone may not be enough when battery energy is limited.
+
+            \subsubsection{Charging strategy}
+            Proactive charging reduced service performance in the Uniform City, particularly when passengers had short patience limits. With a patience limit of 300 seconds, trip completion decreased from 74.72\% to 55.60\%. Charging too early can reduce vehicle availability.
+
+            In contrast, proactive charging improved average trip completion from 33.51\% to 42.12\% in the Heterogeneous City. The average number of depleted cabs decreased from 5.46 to 3.15 per run, but charging mileage increased from 86.38 to 964.94 miles. This shows that charging early can improve service when battery energy is limited, but it also requires additional travel.
+
+            \subsubsection{Fleet coordination}
+            Fleet-wide coordination reduced average repositioning mileage by 67.7\% in the Uniform City and 54.4\% in the Heterogeneous City. The reduction occurred in all 72 matched Uniform City comparisons and 68 of the 72 Heterogeneous City comparisons. The results suggest that considering the location of other available vehicles can reduce unnecessary repositioning. These reductions refer to repositioning mileage rather than total empty mileage.
+
+    \FloatBarrier
+
+    \section{Limitations and Future Work}
+
+        The current simulator uses small synthetic road networks and constant passenger arrival rates. Future experiments could use real road networks, traffic conditions that change throughout the day and more realistic distributions of passenger origins and destinations.
+
+        The Heterogeneous City uses a reduced effective battery capacity to make energy constraints more noticeable. More realistic battery models and adaptive charging strategies could improve the simulation. Energy constraints should also be considered during passenger assignment, charging and repositioning to reduce unsuccessful searches and prevent vehicle movements that exceed the available battery energy.
+
+        Both scenarios use a single random seed. Future experiments should use multiple random seeds, larger road networks and change one environmental parameter at a time. These experiments would help determine whether the results remain consistent under different conditions. Recording expansions from failed searches and measuring route search time separately would also provide a more complete comparison of search efficiency.
+
+    \section{Conclusion}
+
+        CyberCab Simulation provides an integrated framework for evaluating AI strategies in autonomous electric taxi fleets. The experimental results show that the effectiveness of each strategy depends on the operating environment. While batch dispatch improved passenger service in the Uniform City, energy-constrained routing and energy-aware dispatch became more important in the Heterogeneous City. Fleet coordination reduced repositioning mileage in both scenarios. These findings highlight the importance of evaluating AI algorithms together with the other decision policies in a system with limited resources.
+
+    \clearpage
+
+    \begin{thebibliography}{99}
+
+        \bibitem{yi2021}
+            Z. Yi and J. Smart,
+            ``A framework for integrated dispatching and charging management of an autonomous electric vehicle ride-hailing fleet,''
+            \textit{Transportation Research Part D: Transport and Environment},
+            vol. 95, Art. no. 102822, 2021.
+            \url{https://doi.org/10.1016/j.trd.2021.102822}.
+
+        \bibitem{dean2022}
+            M. D. Dean, K. M. Gurumurthy, F. de Souza, J. Auld, and K. M. Kockelman,
+            ``Synergies between repositioning and charging strategies for shared autonomous electric vehicle fleets,''
+            \textit{Transportation Research Part D: Transport and Environment},
+            vol. 108, Art. no. 103314, 2022.
+            \url{https://doi.org/10.1016/j.trd.2022.103314}.
+
+        \bibitem{ma2022}
+            T.-Y. Ma and Y. Fang,
+            ``Survey of charging management and infrastructure planning for electrified demand-responsive transport systems: Methodologies and recent developments,''
+            \textit{European Transport Research Review},
+            vol. 14, Art. no. 36, 2022.
+            \url{https://doi.org/10.1186/s12544-022-00560-3}.
+
+        \bibitem{law2015}
+            A. M. Law,
+            \textit{Simulation Modeling and Analysis},
+            5th ed. McGraw-Hill Education, 2015.
+
+        \bibitem{russell2021}
+            S. Russell and P. Norvig,
+            \textit{Artificial Intelligence: A Modern Approach},
+            4th ed. Pearson, 2021, chs. 3 and 6.
+
+        \bibitem{dijkstra1959}
+            E. W. Dijkstra,
+            ``A note on two problems in connexion with graphs,''
+            \textit{Numerische Mathematik},
+            vol. 1, pp. 269--271, 1959.
+            \url{https://doi.org/10.1007/BF01386390}.
+
+        \bibitem{hart1968}
+            P. E. Hart, N. J. Nilsson, and B. Raphael,
+            ``A formal basis for the heuristic determination of minimum cost paths,''
+            \textit{IEEE Transactions on Systems Science and Cybernetics},
+            vol. 4, no. 2, pp. 100--107, 1968.
+            \url{https://doi.org/10.1109/TSSC.1968.300136}.
+
+        \bibitem{irnich2005}
+            S. Irnich and G. Desaulniers,
+            ``Shortest path problems with resource constraints,''
+            in \textit{Column Generation},
+            G. Desaulniers, J. Desrosiers, and M. M. Solomon, Eds.
+            Springer, 2005, pp. 33--65.
+            \url{https://doi.org/10.1007/0-387-25486-2_2}.
+
+        \bibitem{floyd1962}
+            R. W. Floyd,
+            ``Algorithm 97: Shortest path,''
+            \textit{Communications of the ACM},
+            vol. 5, no. 6, p. 345, 1962.
+            \url{https://doi.org/10.1145/367766.368168}.
+
+        \bibitem{winter2021}
+            K. Winter, O. Cats, K. Martens, and B. van Arem,
+            ``Relocating shared automated vehicles under parking constraints: assessing the impact of different strategies for on-street parking,''
+            \textit{Transportation},
+            vol. 48, no. 4, pp. 1931--1965, 2021.
+            \url{https://doi.org/10.1007/s11116-020-10116-w}.
+
+        \bibitem{yang2020}
+            H. Yang, X. Qin, J. Ke, and J. Ye,
+            ``Optimizing matching time interval and matching radius in on-demand ride-sourcing markets,''
+            \textit{Transportation Research Part B: Methodological},
+            vol. 131, pp. 84--105, 2020.
+            \url{https://doi.org/10.1016/j.trb.2019.11.005}.
+
+        \bibitem{ladot2023}
+            Los Angeles Department of Transportation (LADOT),
+            ``Taxicab Rates 2023,'' 2023.
+            Accessed: Dec. 10, 2026.
+            [Online]. Available:
+            \url{https://ladot.lacity.gov/docs/taxicab-rates-2023}.
+
+    \end{thebibliography}
+\end{document}
