@@ -1,0 +1,446 @@
+{
+  "city": {
+    "nodes": [
+      {
+        "id": 0,
+        "x": 0,
+        "y": 0,
+        "type": "charger",
+        "power_kw": 50,
+        "slots": 2
+      },
+      {
+        "id": 1,
+        "x": 1,
+        "y": 0,
+        "type": "normal"
+      },
+      {
+        "id": 2,
+        "x": 2,
+        "y": 0,
+        "type": "normal"
+      },
+      {
+        "id": 3,
+        "x": 3,
+        "y": 0,
+        "type": "charger",
+        "power_kw": 50,
+        "slots": 2
+      },
+      {
+        "id": 4,
+        "x": 0,
+        "y": 1,
+        "type": "normal"
+      },
+      {
+        "id": 5,
+        "x": 1,
+        "y": 1,
+        "type": "normal"
+      },
+      {
+        "id": 6,
+        "x": 2,
+        "y": 1,
+        "type": "normal"
+      },
+      {
+        "id": 7,
+        "x": 3,
+        "y": 1,
+        "type": "normal"
+      },
+      {
+        "id": 8,
+        "x": 0,
+        "y": 2,
+        "type": "normal"
+      },
+      {
+        "id": 9,
+        "x": 1,
+        "y": 2,
+        "type": "normal"
+      },
+      {
+        "id": 10,
+        "x": 2,
+        "y": 2,
+        "type": "normal"
+      },
+      {
+        "id": 11,
+        "x": 3,
+        "y": 2,
+        "type": "normal"
+      },
+      {
+        "id": 12,
+        "x": 0,
+        "y": 3,
+        "type": "normal"
+      },
+      {
+        "id": 13,
+        "x": 1,
+        "y": 3,
+        "type": "normal"
+      },
+      {
+        "id": 14,
+        "x": 2,
+        "y": 3,
+        "type": "normal"
+      },
+      {
+        "id": 15,
+        "x": 3,
+        "y": 3,
+        "type": "charger",
+        "power_kw": 50,
+        "slots": 2
+      }
+    ],
+    "edges": [
+      {
+        "from": 0,
+        "to": 1,
+        "distance_mi": 3.0,
+        "speed_mph": 60.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 1,
+        "to": 0,
+        "distance_mi": 3.0,
+        "speed_mph": 60.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 0,
+        "to": 4,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 4,
+        "to": 0,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 1,
+        "to": 2,
+        "distance_mi": 3.0,
+        "speed_mph": 60.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 2,
+        "to": 1,
+        "distance_mi": 3.0,
+        "speed_mph": 60.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 1,
+        "to": 5,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 5,
+        "to": 1,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 2,
+        "to": 3,
+        "distance_mi": 3.0,
+        "speed_mph": 60.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 3,
+        "to": 2,
+        "distance_mi": 3.0,
+        "speed_mph": 60.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 2,
+        "to": 6,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 6,
+        "to": 2,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 3,
+        "to": 7,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 7,
+        "to": 3,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 4,
+        "to": 5,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 5,
+        "to": 4,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 4,
+        "to": 8,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 8,
+        "to": 4,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 5,
+        "to": 6,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 6,
+        "to": 5,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 5,
+        "to": 9,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 9,
+        "to": 5,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 6,
+        "to": 7,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 7,
+        "to": 6,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 6,
+        "to": 10,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 10,
+        "to": 6,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 7,
+        "to": 11,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 11,
+        "to": 7,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 8,
+        "to": 9,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 9,
+        "to": 8,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 8,
+        "to": 12,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 12,
+        "to": 8,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 9,
+        "to": 10,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 10,
+        "to": 9,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 9,
+        "to": 13,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 13,
+        "to": 9,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 10,
+        "to": 11,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 11,
+        "to": 10,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 10,
+        "to": 14,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 14,
+        "to": 10,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 11,
+        "to": 15,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 15,
+        "to": 11,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 12,
+        "to": 13,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 13,
+        "to": 12,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 13,
+        "to": 14,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 14,
+        "to": 13,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 14,
+        "to": 15,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      },
+      {
+        "from": 15,
+        "to": 14,
+        "distance_mi": 1.0,
+        "speed_mph": 15.0,
+        "arrival_rate_per_h": 1
+      }
+    ]
+  }
+}
