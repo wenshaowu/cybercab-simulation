@@ -2,7 +2,7 @@
 
 CyberCab Simulation is a discrete-event simulator designed to evaluate AI algorithms and decision strategies for autonomous electric taxi fleets.
 
-The project evaluates different AI algorithms and decision strategies for autonomous electric taxi fleets, including:
+The project evaluates the following algorithms and strategies:
 
 - **Route Search:** Uniform-Cost Search (UCS), A*, and Resource-Constrained Shortest Path (RCSP)
 - **Passenger Dispatch:** Greedy and Constraint Satisfaction Problem (CSP)
@@ -14,11 +14,27 @@ The simulator allows users to configure city scenarios, compare strategies, visu
 
 For detailed system design, algorithms, experimental results, and discussion, please refer to the [Project Report](report.pdf).
 
+## Live Demo
+
+CyberCab Simulation is deployed on Microsoft Azure and can be accessed directly through a web browser without local installation.
+
+**Website:** [http://cybercabsimulation.westus2.cloudapp.azure.com](http://cybercabsimulation.westus2.cloudapp.azure.com)
+
+## GitHub Repository
+
+The source code and project development history are available on GitHub.
+
+**Repository:** [https://github.com/wenshaowu/cybercab-simulation](https://github.com/wenshaowu/cybercab-simulation)
+
+**Branch:** `test/simple-animation`
+
 ## Running Locally
 
-### 1. Switch to the simulation branch
+### 1. Clone the repository and switch to the simulation branch
 
 ```bash
+git clone https://github.com/wenshaowu/cybercab-simulation.git
+cd cybercab-simulation
 git fetch origin
 git checkout test/simple-animation
 ```
